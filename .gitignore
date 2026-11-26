@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# médias générés (trop lourds pour GitHub)
+promo/
+promotion/
+*.mp4
+*.wav
