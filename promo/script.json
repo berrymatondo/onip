@@ -1,0 +1,47 @@
+{
+  "voice": "fr-FR-RemyMultilingualNeural",
+  "rate": "-4%",
+  "pitch": "-2Hz",
+  "scenes": [
+    {
+      "id": "hook",
+      "text": "Des centaines de milliers de ménages. Des milliers d'agents sur le terrain. Et chaque jour, une même question pour la Direction générale : où en sommes-nous, vraiment ?"
+    },
+    {
+      "id": "titre",
+      "text": "Voici ONIP Pilotage. La plateforme qui donne une vision claire, fiable et en temps réel de chaque campagne d'adressage.",
+      "piper_text": "Voici Onip Pilotage. La plateforme qui donne une vision claire, fiable et en temps réel de chaque campagne d'adressage."
+    },
+    {
+      "id": "dashboard",
+      "text": "Dès la connexion, l'essentiel est là. Ménages recensés, avancement par rapport aux objectifs, budget engagé, alertes du terrain. Chaque indicateur est consolidé, campagne par campagne, de la commune jusqu'à la province."
+    },
+    {
+      "id": "zones",
+      "text": "Chaque campagne est découpée en zones. En préparation, en cours, terminée : le superviseur met à jour le statut de chaque quartier, et la Direction le voit instantanément."
+    },
+    {
+      "id": "carte",
+      "text": "Sur le terrain, chaque agent retrouve ses zones sur une vraie carte de Kinshasa. Plan, vue satellite, géolocalisation : il sait exactement où il doit être, et ce qu'il lui reste à faire."
+    },
+    {
+      "id": "rh",
+      "text": "Les agents sont organisés en équipes, chacune pilotée par un superviseur. Fiche individuelle, productivité, présence, équipement : la gestion des ressources humaines devient simple et transparente."
+    },
+    {
+      "id": "paie",
+      "text": "Et surtout, la paie. Chaque semaine, un lot suit un circuit contrôlé : le superviseur atteste, la DGA valide, le Directeur général approuve. Les agents sont payés directement par M-Pesa, Orange Money, Airtel Money ou Afrimoney. Payé, reste à payer : plus aucune zone d'ombre.",
+      "piper_text": "Et surtout, la paie. Chaque semaine, un lot suit un circuit contrôlé : le superviseur atteste, la D.G.A. valide, le Directeur général approuve. Les agents sont payés directement par M-Pésa, Orange Monè, Èrtel Monè ou Afri-Monè. Payé, reste à payer : plus aucune zone d'ombre."
+    },
+    {
+      "id": "gouvernance",
+      "text": "Chaque action est tracée, horodatée et attribuée. Chacun ne voit que son périmètre, et rien de plus. Et toutes les données s'exportent en un clic, en Excel, en PDF ou en CSV.",
+      "piper_text": "Chaque action est tracée, horodatée et attribuée. Chacun ne voit que son périmètre, et rien de plus. Et toutes les données s'exportent en un clic, en Excel, en P.D.F. ou en C.S.V.."
+    },
+    {
+      "id": "outro",
+      "text": "ONIP Pilotage. Des données fiables. Des décisions éclairées. Des agents payés à temps. Parce qu'en République démocratique du Congo, chaque adresse compte.",
+      "piper_text": "Onip Pilotage. Des données fiables. Des décisions éclairées. Des agents payés à temps. Parce qu'en République démocratique du Congo, chaque adresse compte."
+    }
+  ]
+}

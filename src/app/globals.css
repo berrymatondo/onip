@@ -1,0 +1,269 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-jetbrains);
+  --font-heading: var(--font-sora);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-azure: var(--brand-azure);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-red: var(--brand-red);
+  --color-paper: var(--paper);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-shine: shine 3.5s ease-in-out infinite;
+  --animate-spin-slow: spin 60s linear infinite;
+  --animate-scan: scan 3.2s ease-in-out infinite;
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes shine {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes scan {
+    0%, 100% { transform: translateY(-40%); opacity: 0; }
+    15%, 85% { opacity: 1; }
+    50% { transform: translateY(40%); }
+  }
+}
+
+:root {
+  /* Identité : bleu ciel, jaune et rouge du drapeau de la RDC sur une base marine institutionnelle */
+  --brand-deep: #050f2b;
+  --brand-navy: #0a2a6b;
+  --brand-azure: #0b6fe8;
+  --brand-gold: #f5c518;
+  --brand-red: #ce1021;
+  --paper: #f3f5fa;
+
+  --background: #f5f7fb;
+  --foreground: #0b1530;
+  --card: #ffffff;
+  --card-foreground: #0b1530;
+  --popover: #ffffff;
+  --popover-foreground: #0b1530;
+  --primary: #0a2a6b;
+  --primary-foreground: #f5f8ff;
+  --secondary: #e8edf7;
+  --secondary-foreground: #0a2a6b;
+  --muted: #eef1f7;
+  --muted-foreground: #5a6680;
+  --accent: #e3edff;
+  --accent-foreground: #0a3a9e;
+  --destructive: #ce1021;
+  --border: #dfe4ee;
+  --input: #d5dbe8;
+  --ring: #0b6fe8;
+  --chart-1: #2a78d6;
+  --chart-2: #1baf7a;
+  --chart-3: #eda100;
+  --chart-4: #e87ba4;
+  --chart-5: #0a2a6b;
+  --radius: 0.75rem;
+  --sidebar: #050f2b;
+  --sidebar-foreground: #c3cde3;
+  --sidebar-primary: #0b6fe8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.07);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #0b6fe8;
+  /* Palette de séries validée (daltonisme, ordre fixe) */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --st-good: #0ca30c;
+  --st-warning: #fab219;
+  --st-critical: #d03b3b;
+  --grid-line: #e4e7ee;
+  --axis-ink: #8a90a0;
+}
+
+.dark {
+  --paper: #081430;
+  --background: #040b1f;
+  --foreground: #e6ecf8;
+  --card: #0a1530;
+  --card-foreground: #e6ecf8;
+  --popover: #0c1836;
+  --popover-foreground: #e6ecf8;
+  --primary: #6aa8ff;
+  --primary-foreground: #04102a;
+  --secondary: #12204a;
+  --secondary-foreground: #d6e2fa;
+  --muted: #0f1b3a;
+  --muted-foreground: #8f9cb8;
+  --accent: #0f2552;
+  --accent-foreground: #bcd5ff;
+  --destructive: #ff5d6c;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: #4c95ff;
+  --chart-1: #3987e5;
+  --chart-2: #199e70;
+  --chart-3: #c98500;
+  --chart-4: #d55181;
+  --chart-5: #6aa8ff;
+  --sidebar: #030919;
+  --sidebar-foreground: #a9b6d0;
+  --sidebar-primary: #4c95ff;
+  --sidebar-primary-foreground: #04102a;
+  --sidebar-accent: rgb(255 255 255 / 0.06);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --sidebar-ring: #4c95ff;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --grid-line: #1f2a44;
+  --axis-ink: #7d88a3;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1, h2, h3 {
+    @apply font-heading tracking-tight;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--brand-azure) 28%, transparent);
+  }
+}
+
+@layer utilities {
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-grid-light {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .bg-dots {
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 12%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  /* Courbes de niveau — rappel cartographique de l’adressage */
+  .bg-contours {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%236aa8ff' stroke-opacity='.16' stroke-width='.8'%3E%3Cpath d='M-20 60 C40 20 80 100 140 60 S220 20 260 70'/%3E%3Cpath d='M-20 90 C40 50 80 130 140 90 S220 50 260 100'/%3E%3Cpath d='M-20 120 C40 80 80 160 140 120 S220 80 260 130'/%3E%3Cpath d='M-20 150 C40 110 80 190 140 150 S220 110 260 160'/%3E%3Cpath d='M-20 180 C40 140 80 220 140 180 S220 140 260 190'/%3E%3Ccircle cx='170' cy='60' r='18'/%3E%3Ccircle cx='170' cy='60' r='30'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  .flag-stripe {
+    background: linear-gradient(90deg, var(--brand-azure) 0 72%, var(--brand-gold) 72% 76%, var(--brand-red) 76% 84%, var(--brand-gold) 84% 88%, var(--brand-azure) 88%);
+  }
+  .text-shine {
+    background: linear-gradient(110deg, #8cc2ff 0%, #ffffff 35%, var(--brand-gold) 50%, #ffffff 65%, #8cc2ff 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-shine);
+  }
+  .card-elevated {
+    @apply rounded-2xl border bg-card shadow-[0_1px_0_rgb(0_0_0/0.02),0_8px_24px_-12px_rgb(10_42_107/0.18)];
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 70%, transparent);
+  }
+  .mask-radial {
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; }
+}
+
+/* Carte géographique des zones (Leaflet) */
+.geo-zone-map { background: var(--muted); font-family: inherit; z-index: 0; }
+.geo-zone-map .zone-path { stroke-width: 1.5; cursor: pointer; transition: fill-opacity .15s, stroke-opacity .15s; }
+.geo-zone-map .zone-preparation { fill: var(--series-4); stroke: var(--series-4); }
+.geo-zone-map .zone-en_cours { fill: var(--series-1); stroke: var(--series-1); }
+.geo-zone-map .zone-terminee { fill: var(--series-3); stroke: var(--series-3); }
+.geo-zone-map .zone-mine { fill-opacity: .45; stroke-opacity: 1; stroke-width: 2.5; }
+.geo-zone-map .zone-other { fill-opacity: .1; stroke-opacity: .35; stroke-dasharray: 4 4; }
+.geo-zone-map .zone-other:hover { fill-opacity: .25; stroke-opacity: .7; }
+.geo-zone-map .zone-selected { stroke: var(--brand-azure); stroke-width: 4; fill-opacity: .6; }
+.geo-zone-map .leaflet-tooltip.zone-label {
+  padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); box-shadow: none;
+  background: color-mix(in oklab, var(--card) 90%, transparent); color: var(--foreground); font-size: 11px;
+}
+.geo-zone-map .leaflet-tooltip.zone-label::before { display: none; }
+.geo-zone-map .leaflet-popup-content-wrapper, .geo-zone-map .leaflet-popup-tip { background: var(--card); color: var(--foreground); }
+.geo-zone-map .leaflet-popup-content { margin: 10px 14px; font-size: 12px; line-height: 1.45; }
+.geo-zone-map .leaflet-control-attribution { font-size: 9px; background: color-mix(in oklab, var(--card) 80%, transparent); color: var(--muted-foreground); }
+.geo-zone-map .leaflet-control-attribution a { color: inherit; }
+.geo-zone-map .geo-me { fill: var(--brand-azure); fill-opacity: 1; stroke: #fff; stroke-width: 3; }
+.geo-zone-map .geo-me-accuracy { fill: var(--brand-azure); fill-opacity: .12; stroke: var(--brand-azure); stroke-opacity: .4; stroke-width: 1; }
+.geo-zone-map .leaflet-control-layers { border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+.geo-zone-map .leaflet-control-layers-expanded { padding: 8px 12px; font-size: 12px; }
+.geo-zone-map .leaflet-control-layers label { display: flex; align-items: center; gap: 4px; margin: 2px 0; cursor: pointer; }
+.geo-zone-map .leaflet-control-scale-line { background: color-mix(in oklab, var(--card) 85%, transparent); border-color: var(--muted-foreground); color: var(--foreground); }
