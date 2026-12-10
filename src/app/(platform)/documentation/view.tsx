@@ -1121,7 +1121,7 @@ export default function View() {
                     "Prime de performance (recenseurs) : 0,12 $US par fiche validée au-delà de 20 fiches par jour presté.",
                     "Forfait communication et transport : 10 $US par semaine dès 3 jours prestés.",
                     "Retenue : montant éventuel déduit (absence injustifiée, matériel…).",
-                    "Les montants sont enregistrés en dollars américains. Ils s’affichent en USD ou en CDF selon la devise choisie (en-tête ou Paramètres), au taux fixé par la DGA chargée des Finances (2 850 FC pour 1 $US au départ de la démonstration).",
+                    "Les montants sont enregistrés en dollars américains. Ils s’affichent en USD ou en CDF selon la devise choisie (en-tête ou Paramètres), au taux fixé par la DGA chargée des Finances (2 850 CDF pour 1 USD au départ de la démonstration).",
                   ]}
                 />
               </div>

@@ -87,7 +87,7 @@ export default function View() {
               ) : (
                 "Taux initial de démonstration"
               )}
-              <div className="mt-0.5">Exemple : 100 $US = {(100 * taux).toLocaleString("fr-FR")} FC</div>
+              <div className="mt-0.5">Exemple : 100 $US = {(100 * taux).toLocaleString("fr-FR")} CDF</div>
             </div>
           </div>
 
@@ -116,7 +116,7 @@ export default function View() {
                   {valide && valeur !== taux && (
                     <p className={cn("text-xs", Math.abs(ecart) > ECART_ALERTE ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
                       {ecart > 0 ? "+" : ""}
-                      {(ecart * 100).toFixed(1).replace(".", ",")} % par rapport au taux en vigueur · 100 $US = {(100 * valeur).toLocaleString("fr-FR")} FC
+                      {(ecart * 100).toFixed(1).replace(".", ",")} % par rapport au taux en vigueur · 100 $US = {(100 * valeur).toLocaleString("fr-FR")} CDF
                     </p>
                   )}
                 </div>

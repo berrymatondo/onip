@@ -10,7 +10,7 @@ export type Devise = "USD" | "CDF"
 
 export const DEVISES: Record<Devise, { label: string; court: string; symbole: string }> = {
   USD: { label: "Dollar américain", court: "USD", symbole: "$US" },
-  CDF: { label: "Franc congolais", court: "CDF", symbole: "FC" },
+  CDF: { label: "Franc congolais", court: "CDF", symbole: "CDF" },
 }
 
 /** Taux initial de démonstration : 1 USD = 2 850 CDF. */

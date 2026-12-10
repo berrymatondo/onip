@@ -34,7 +34,7 @@ const numFmt = new Intl.NumberFormat("fr-FR")
 const dec = (n: number, d: number) => n.toFixed(d).replace(".", ",")
 
 const usdTexte = (n: number, cents = false) => (cents ? usdFmt2 : usdFmt).format(n)
-const cdfTexte = (n: number, taux: number) => `${numFmt.format(Math.round(n * taux))} FC`
+const cdfTexte = (n: number, taux: number) => `${numFmt.format(Math.round(n * taux))} CDF`
 
 /** Montant (stocké en USD) affiché dans la devise choisie par l’utilisateur. Le franc congolais est arrondi à l’unité. */
 export const fmtMontant = (n: number, cents = false) => {
@@ -53,7 +53,7 @@ export const versDevise = (n: number) => {
   const { devise, taux } = deviseCourante()
   return devise === "CDF" ? n * taux : n
 }
-export const symboleDevise = () => (deviseCourante().devise === "CDF" ? "FC" : "$")
+export const symboleDevise = () => (deviseCourante().devise === "CDF" ? "CDF" : "$")
 
 export const num = (n: number) => numFmt.format(Math.round(n))
 export const pct = (n: number, d = 0) => `${(n * 100).toFixed(d).replace(".", ",")} %`
@@ -63,15 +63,15 @@ export function fmtCompact(n: number) {
   const v = versDevise(n)
   const s = symboleDevise()
   if (v >= 1_000_000_000) return `${dec(v / 1_000_000_000, 2)} Md ${s}`
-  if (v >= 1_000_000) return `${dec(v / 1_000_000, v >= 100_000_000 ? 0 : 2)} M${s === "$" ? "$" : " FC"}`
-  if (v >= 10_000) return `${Math.round(v / 1000)} k${s === "$" ? "$" : " FC"}`
+  if (v >= 1_000_000) return `${dec(v / 1_000_000, v >= 100_000_000 ? 0 : 2)} M${s === "$" ? "$" : " CDF"}`
+  if (v >= 10_000) return `${Math.round(v / 1000)} k${s === "$" ? "$" : " CDF"}`
   return fmtMontant(n)
 }
 
-/** Graduation d’axe : valeur en USD convertie et abrégée (ex. « 12k$ », « 34 M FC »). */
+/** Graduation d’axe : valeur en USD convertie et abrégée (ex. « 12k$ », « 34 M CDF »). */
 export function fmtAxe(n: number) {
   const v = versDevise(n)
-  const s = symboleDevise() === "$" ? "$" : " FC"
+  const s = symboleDevise() === "$" ? "$" : " CDF"
   if (v >= 1_000_000) return `${dec(v / 1_000_000, v >= 10_000_000 ? 0 : 1)}M${s}`
   if (v >= 1000) return `${Math.round(v / 1000)}k${s}`
   return `${Math.round(v)}${s}`
