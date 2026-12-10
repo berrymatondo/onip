@@ -5,18 +5,19 @@ import { useMemo, useState } from "react"
 import { motion } from "motion/react"
 import {
   AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CircleDollarSign, Clock3, Flag, Home, Map as MapIcon, MapPin, Phone, RefreshCw,
-  Smartphone, Tablet, Users, Wallet, WifiOff, FileCheck2, Hourglass,
+  Smartphone, Tablet, Users, Wallet, WifiOff, FileCheck2, Hourglass, PiggyBank, ScanLine,
 } from "lucide-react"
 import { useNow, useOnip } from "@/lib/store"
-import { agentName, lotAttend, useScope } from "@/lib/scope"
-import { campagneMetrics, isStale, payTotals, sumBy, zoneCounts } from "@/lib/metrics"
-import { FONCTIONS, ROLES, SUPERVISEURS, ZONE_STATUT, ZONE_ORDER } from "@/lib/referentiels"
+import { agentName, isDirection, lotAttend, useScope } from "@/lib/scope"
+import { budgetZones, campagneMetrics, isStale, payTotals, sumBy, zoneCounts } from "@/lib/metrics"
+import { GeoZoneMap } from "@/components/platform/geo-map"
+import { CANAUX, canalDetail, FONCTIONS, ROLES, SUPERVISEURS, ZONE_STATUT, ZONE_ORDER } from "@/lib/referentiels"
 import { cdf, fmtDate, fromNow, num, pct, usd } from "@/lib/format"
 import type { Zone } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { CampagneBadge, Kpi, LotBadge, Meter, PaiementBadge, Panel, ZoneBadge, ZoneStack } from "@/components/platform/bits"
-import { ActivityChart, Donut, OperatorBars, PayrollWeeksChart } from "@/components/platform/charts"
+import { ActivityChart, CanalBars, Donut, PayrollWeeksChart, ZoneMap } from "@/components/platform/charts"
 
 function Hero({ title, children, cta }: { title: React.ReactNode; children: React.ReactNode; cta?: React.ReactNode }) {
   return (
@@ -46,8 +47,11 @@ const hello = () => {
 }
 
 function StaffDashboard() {
-  const { user, campagnes, zones, agents, paiements, lots, activites } = useScope()
+  const { user, campagnes, zones, agents, paiements, lots, activites, affectations, categories, formulaires } = useScope()
   const evenements = useOnip((s) => s.evenements)
+  const showMap = useOnip((s) => s.showMap)
+  const toggleMap = useOnip((s) => s.toggleMap)
+  const [zoneSel, setZoneSel] = useState<string | undefined>()
   const now = useNow()
   const [sel, setSel] = useState<string>("all")
   const cIds = useMemo(() => new Set(sel === "all" ? campagnes.map((c) => c.id) : [sel]), [sel, campagnes])
@@ -66,7 +70,10 @@ function StaffDashboard() {
   const stale = terrain.filter((a) => isStale(a, now))
   const pending = fl.filter((l) => lotAttend(user, l))
   const echecs = fp.filter((p) => p.statut === "echec")
-  const isDir = user.role !== "superviseur"
+  const isDir = isDirection(user.role)
+  const budget = budgetZones(fz, affectations, paiements, categories)
+  const aValider = formulaires.filter((f) => f.statut === "a_valider" && cIds.has(f.campagneId)).length
+  const selCamp = sel === "all" ? undefined : campagnes.find((c) => c.id === sel)
   const mine = evenements.filter((e) => e.pour.includes(user.role) || e.acteurId === user.id).slice(0, 7)
 
   return (
@@ -86,14 +93,14 @@ function StaffDashboard() {
           </>
         }
       >
-        {ROLES[user.role].label} — {isDir ? "vue nationale de la campagne d’adressage." : `${campagnes.length} campagne(s) sous votre supervision.`}{" "}
+        {ROLES[user.role].label} — {isDir ? "vue nationale de la campagne d’adressage." : user.role === "chef_equipe" ? "votre équipe sur le terrain." : `${campagnes.length} campagne(s) sous votre supervision.`}{" "}
         <span className="font-semibold text-sky-300">{counts.en_cours} zone{counts.en_cours > 1 ? "s" : ""} en cours</span>,{" "}
         {terrain.length} agents sur le terrain et <span className="font-semibold text-brand-gold">{usd(pay.reste)}</span> restant à payer.
       </Hero>
 
       {/* Vue par campagne */}
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {[{ id: "all", label: isDir ? "Toutes les campagnes" : "Mes campagnes", color: "var(--brand-navy)" }, ...campagnes.map((c) => ({ id: c.id, label: c.nom, color: c.couleur }))].map((c) => (
+        {[{ id: "all", label: isDir ? "Toutes les campagnes" : user.role === "chef_equipe" ? "Mon équipe" : "Mes campagnes", color: "var(--brand-navy)" }, ...campagnes.map((c) => ({ id: c.id, label: c.nom, color: c.couleur }))].map((c) => (
           <button
             key={c.id}
             onClick={() => setSel(c.id)}
@@ -112,8 +119,37 @@ function StaffDashboard() {
         <Kpi icon={MapIcon} label="Zones terminées" value={counts.terminee} hint={`sur ${counts.total} zones · ${counts.en_cours} en cours, ${counts.preparation} en préparation`} accent="bg-brand-navy" href="/zones" />
         <Kpi icon={Home} label="Ménages recensés" value={menages} hint={`${pct(objectif ? menages / objectif : 0)} de l’objectif (${num(objectif)})`} accent="bg-brand-azure" format={num} />
         <Kpi icon={Users} label="Agents sur le terrain" value={terrain.length} hint={stale.length ? `${stale.length} sans synchronisation > 24 h` : `${actifs.length} agents actifs au total`} accent="bg-cyan-600" href="/agents" />
-        <Kpi icon={CircleDollarSign} label="Payé aux agents" value={pay.paye} format={usd} hint={<>Reste à payer : <b className="text-foreground">{usd(pay.reste)}</b></>} accent="bg-emerald-600" href="/paie" />
+        {user.role === "chef_equipe" ? (
+          <Kpi icon={ScanLine} label="Formulaires à valider" value={aValider} hint="Formulaires papier digitalisés de l’équipe" accent="bg-amber-500" href="/formulaires" />
+        ) : (
+          <Kpi icon={PiggyBank} label="Solde budgétaire" value={budget.solde} format={usd} hint={<>Budget {usd(budget.budget)} · payé {usd(budget.paye)} · prévu {usd(budget.prevision)}</>} accent="bg-emerald-600" href="/budget" />
+        )}
       </div>
+
+      <Panel
+        className="mt-6"
+        title={selCamp ? `Carte des zones · ${selCamp.code} — ${selCamp.nom}` : "Carte des zones"}
+        subtitle={selCamp ? "Carte et indicateurs filtrés sur la campagne sélectionnée" : "Toutes les zones du périmètre — sélectionnez une campagne ci-dessus pour filtrer la carte et les indicateurs"}
+        actions={
+          <div className="no-print flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="group" aria-label="Type de carte">
+            {[[true, "Carte réelle"], [false, "Schéma"]].map(([v, l]) => (
+              <button key={String(v)} type="button" aria-pressed={showMap === v} onClick={() => showMap !== v && toggleMap()} className={cn("rounded-md px-2.5 py-1 font-medium", showMap === v ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                {l as string}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {fz.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Aucune zone dans ce périmètre.</p>
+        ) : showMap ? (
+          <GeoZoneMap key={sel} zones={fz} selected={zoneSel} onSelect={(z) => setZoneSel(z?.id)} className="h-[380px]" />
+        ) : selCamp || new Set(fz.map((z) => z.campagneId)).size === 1 ? (
+          <ZoneMap zones={fz} onSelect={(z) => setZoneSel(z.id)} selected={zoneSel} />
+        ) : (
+          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Mode économe : sélectionnez une campagne pour afficher son schéma de zones.</p>
+        )}
+      </Panel>
 
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel title="Activité d’adressage" subtitle="Ménages recensés par jour (fiches synchronisées depuis les tablettes)" className="xl:col-span-2">
@@ -177,7 +213,7 @@ function StaffDashboard() {
               {campagnes
                 .filter((c) => cIds.has(c.id))
                 .map((c) => {
-                  const m = campagneMetrics(c, zones, agents, paiements)
+                  const m = campagneMetrics(c, zones, agents, paiements, affectations)
                   return (
                     <tr key={c.id} className="group border-b last:border-0 hover:bg-muted/40">
                       <td className="px-5 py-3">
@@ -248,8 +284,8 @@ function StaffDashboard() {
             </dl>
           </div>
           <div className="mt-6 border-t pt-4">
-            <div className="mb-3 text-xs font-semibold">Par opérateur mobile money</div>
-            <OperatorBars paiements={fp} />
+            <div className="mb-3 text-xs font-semibold">Par mode de règlement</div>
+            <CanalBars paiements={fp} />
           </div>
         </Panel>
       </div>
@@ -289,7 +325,7 @@ function StaffDashboard() {
         <Panel title="Points de vigilance" subtitle="Alertes calculées en continu">
           <ul className="space-y-2.5 text-sm">
             <Alert icon={WifiOff} tone="amber" title={`${stale.length} agent(s) sans synchronisation > 24 h`} text="Tablettes à contrôler — zones peut-être hors couverture (cf. FDSU)." href="/agents?filtre=sync" />
-            <Alert icon={AlertTriangle} tone="red" title={`${echecs.length} paiement(s) mobile money en échec`} text={`${usd(pay.echec)} à relancer auprès des opérateurs.`} href="/paie?statut=echec" />
+            <Alert icon={AlertTriangle} tone="red" title={`${echecs.length} paiement(s) en échec`} text={`${usd(pay.echec)} à reprendre par la DGA chargée des Finances (opérateurs, banques ou caisse).`} href="/paie?statut=echec" />
             <Alert
               icon={Clock3}
               tone="blue"
@@ -427,7 +463,7 @@ function AgentDashboard() {
               <RefreshCw className="size-4 text-brand-azure" /> Synchronisation <span className="ml-auto text-xs text-muted-foreground">{fromNow(me.derniereSync)}</span>
             </li>
             <li className="flex items-center gap-3">
-              <Smartphone className="size-4 text-brand-azure" /> {me.operateur} <span className="ml-auto font-mono text-xs">{me.telephone}</span>
+              <Smartphone className="size-4 text-brand-azure" /> Paiement <span className="ml-auto text-right text-xs">{CANAUX[me.canal].short} · {me.canal === "mobile_money" ? <span className="font-mono">{me.operateur} {me.telephone}</span> : canalDetail(me)}</span>
             </li>
             <li className="flex items-center gap-3">
               <Phone className="size-4 text-brand-azure" /> Superviseur <span className="ml-auto text-xs">{SUPERVISEURS[groupe?.superviseurId ?? c.superviseurId]}</span>
@@ -453,7 +489,7 @@ function AgentDashboard() {
         </Panel>
       </div>
 
-      <Panel className="mt-6" title="Mes derniers paiements" subtitle="Versements hebdomadaires par mobile money" actions={<Button asChild variant="ghost" size="sm" className="rounded-lg text-brand-azure"><Link href="/paie">Historique complet <ArrowRight /></Link></Button>}>
+      <Panel className="mt-6" title="Mes derniers paiements" subtitle="Versements hebdomadaires · mobile money, banque ou espèces" actions={<Button asChild variant="ghost" size="sm" className="rounded-lg text-brand-azure"><Link href="/paie">Historique complet <ArrowRight /></Link></Button>}>
         <div className="divide-y">
           {last.slice(0, 5).map((p) => (
             <div key={p.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
@@ -476,5 +512,6 @@ function AgentDashboard() {
 
 export default function View() {
   const { user } = useScope()
+  // Le chef d’équipe utilise le tableau de bord de pilotage, restreint à son équipe.
   return user.role === "agent" ? <AgentDashboard /> : <StaffDashboard />
 }

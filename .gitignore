@@ -16,6 +16,7 @@
 # next.js
 /.next/
 /out/
+/campagne-onip/
 
 # production
 /build
@@ -45,3 +46,6 @@ promo/
 promotion/
 *.mp4
 *.wav
+
+# moteur OCR copié depuis node_modules (scripts/copier-ocr.mjs)
+public/ocr/

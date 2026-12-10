@@ -4,9 +4,11 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { motion } from "motion/react"
-import { ArrowUpRight, CalendarRange, Flag, Home, Plus, Users, Wallet } from "lucide-react"
+import { AlertTriangle, ArrowUpRight, CalendarRange, Flag, Home, Plus, Users, Wallet } from "lucide-react"
 import { toast } from "sonner"
-import { useOnip } from "@/lib/store"
+import { campagneActive, useOnip } from "@/lib/store"
+import { COMMUNES_KINSHASA, communeRef } from "@/lib/kinshasa"
+import { Checkbox } from "@/components/ui/checkbox"
 import { can, useScope } from "@/lib/scope"
 import { campagneMetrics } from "@/lib/metrics"
 import { CAMPAGNE_STATUT, PROVINCES, SUPERVISEURS } from "@/lib/referentiels"
@@ -23,26 +25,42 @@ import { CampagneBadge, ExportMenu, Meter, PageHeader, ZoneStack } from "@/compo
 
 function NewCampagne() {
   const creer = useOnip((s) => s.creerCampagne)
-  const n = useOnip((s) => s.campagnes.length)
+  const campagnes = useOnip((s) => s.campagnes)
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ nom: "", province: "Kinshasa", niveau: "Commune" as Niveau, debut: "", fin: "", objectif: "20000", budget: "90000", superviseurId: "u-sup1", quartiers: "" })
+  const [f, setF] = useState({ nom: "", province: "Kinshasa", niveau: "Commune" as Niveau, commune: "", debut: "", fin: "", objectif: "20000", budgetQuartier: "9000", superviseurId: "u-sup1", quartiers: "" })
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [confirmeCloturee, setConfirmeCloturee] = useState(false)
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }))
+  const kin = f.province === "Kinshasa" && f.niveau === "Commune"
+  const ref = communeRef(f.commune)
+  const existantes = kin && f.commune ? campagnes.filter((c) => c.commune === f.commune || (c.province === "Kinshasa" && c.nom === f.commune)) : []
+  const active = existantes.find(campagneActive)
+  const cloturees = existantes.filter((c) => c.statut === "cloturee")
+  const nom = kin ? f.commune : f.nom
+
+  const chooseCommune = (v: string) => {
+    setF((x) => ({ ...x, commune: v }))
+    setSel(new Set(communeRef(v)?.quartiers ?? []))
+    setConfirmeCloturee(false)
+  }
   const submit = () => {
-    const quartiers = f.quartiers.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
-    if (!f.nom || !f.debut || !f.fin || quartiers.length === 0) {
-      toast.error("Renseignez le nom, les dates et au moins une zone.")
-      return
-    }
-    const code = `ADR-${f.province.slice(0, 2).toUpperCase()}-${String(n + 1).padStart(2, "0")}`
+    const quartiers = kin ? [...sel] : f.quartiers.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
+    if (!nom || !f.debut || !f.fin || quartiers.length === 0) return toast.error("Renseignez l’entité, les dates et au moins un quartier.")
+    if (f.debut > f.fin) return toast.error("La date de fin précède la date de début.")
+    if (active) return toast.error(`Une campagne est déjà active à ${f.commune} (${active.code}).`)
+    if (cloturees.length && !confirmeCloturee) return toast.error("Confirmez la création malgré la campagne clôturée sur cette commune.")
+    const n = campagnes.filter((c) => c.province === f.province).length + 1
+    const code = `ADR-${f.province.slice(0, 2).toUpperCase()}-${String(n).padStart(2, "0")}`
+    const b = Number(f.budgetQuartier) || 0
     const id = creer(
       {
-        code, nom: f.nom, niveau: f.niveau, province: f.province, entite: `${f.niveau} de ${f.nom}`,
-        debut: new Date(f.debut).toISOString(), fin: new Date(f.fin).toISOString(), objectifMenages: Number(f.objectif) || 0, budgetUSD: Number(f.budget) || 0, superviseurId: f.superviseurId,
+        code, nom, niveau: f.niveau, province: f.province, entite: `${f.niveau} de ${nom}`, commune: kin ? f.commune : undefined,
+        debut: new Date(f.debut).toISOString(), fin: new Date(f.fin).toISOString(), objectifMenages: Number(f.objectif) || 0, superviseurId: f.superviseurId,
       },
-      quartiers
+      quartiers.map((q) => ({ nom: q, budgetUSD: b }))
     )
-    toast.success(`Campagne ${code} créée`, { description: `${quartiers.length} zone(s) en préparation` })
+    toast.success(`Campagne ${code} créée`, { description: `${quartiers.length} quartier(s) en préparation · budget ${usd(b * quartiers.length)}` })
     setOpen(false)
     router.push(`/campagnes/${id}`)
   }
@@ -53,43 +71,88 @@ function NewCampagne() {
           <Plus /> Nouvelle campagne
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nouvelle campagne d’adressage</DialogTitle>
-          <DialogDescription>La campagne est créée au statut « Planifiée » ; chaque zone démarre « En préparation ».</DialogDescription>
+          <DialogDescription>Une seule campagne active à la fois par commune. La campagne est créée « Planifiée » ; chaque quartier démarre « En préparation ».</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2 space-y-1.5 sm:col-span-1">
-            <Label>Entité (commune, ville…)</Label>
-            <Input value={f.nom} onChange={(e) => set("nom")(e.target.value)} placeholder="ex. Kalamu" />
-          </div>
-          <div className="col-span-2 space-y-1.5 sm:col-span-1">
-            <Label>Niveau</Label>
-            <Select value={f.niveau} onValueChange={set("niveau")}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {["Commune", "Ville", "Territoire", "Province"].map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="col-span-2 space-y-1.5 sm:col-span-1">
+        <div className="grid max-h-[65vh] grid-cols-2 gap-3 overflow-y-auto pr-1">
+          <div className="space-y-1.5">
             <Label>Province</Label>
             <Select value={f.province} onValueChange={set("province")}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PROVINCES.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
-              </SelectContent>
+              <SelectContent>{PROVINCES.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="col-span-2 space-y-1.5 sm:col-span-1">
-            <Label>Superviseur</Label>
-            <Select value={f.superviseurId} onValueChange={set("superviseurId")}>
+          <div className="space-y-1.5">
+            <Label>Niveau</Label>
+            <Select value={f.niveau} onValueChange={set("niveau")}>
               <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {Object.entries(SUPERVISEURS).map(([id, nom]) => <SelectItem key={id} value={id}>{nom}</SelectItem>)}
-              </SelectContent>
+              <SelectContent>{["Commune", "Ville", "Territoire", "Province"].map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          {kin ? (
+            <div className="col-span-2 space-y-1.5">
+              <Label>Commune (référentiel de Kinshasa)</Label>
+              <Select value={f.commune} onValueChange={chooseCommune}>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Choisir une commune" /></SelectTrigger>
+                <SelectContent>
+                  {COMMUNES_KINSHASA.map((c) => {
+                    const occ = campagnes.find((k) => (k.commune === c.nom) && campagneActive(k))
+                    return <SelectItem key={c.nom} value={c.nom}>{c.nom} · {c.district}{occ ? ` — ${occ.code} ${CAMPAGNE_STATUT[occ.statut].label.toLowerCase()}` : ""}</SelectItem>
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="col-span-2 space-y-1.5">
+              <Label>Entité (ville, territoire…)</Label>
+              <Input value={f.nom} onChange={(e) => set("nom")(e.target.value)} placeholder="ex. Matadi" />
+            </div>
+          )}
+          {existantes.length > 0 && (
+            <div className={cn("col-span-2 space-y-2 rounded-xl border p-3 text-xs", active ? "border-brand-red/40 bg-brand-red/5" : "border-amber-500/40 bg-amber-500/5")}>
+              <div className="flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className={cn("size-3.5", active ? "text-brand-red" : "text-amber-600")} /> Campagne(s) existante(s) à {f.commune}
+              </div>
+              {existantes.map((c) => (
+                <div key={c.id} className="flex items-center gap-2">
+                  <span className="size-2 rounded-full" style={{ background: c.couleur }} />
+                  <span className="font-mono">{c.code}</span> {c.nom} · {fmtDate(c.debut, "d MMM yyyy")} → {fmtDate(c.fin, "d MMM yyyy")}
+                  <CampagneBadge s={c.statut} />
+                </div>
+              ))}
+              {active ? (
+                <p className="text-brand-red">Création impossible : {active.code} est {CAMPAGNE_STATUT[active.statut].label.toLowerCase()}. Clôturez-la avant d’en ouvrir une nouvelle.</p>
+              ) : (
+                <label className="flex items-start gap-2">
+                  <Checkbox checked={confirmeCloturee} onCheckedChange={(v) => setConfirmeCloturee(!!v)} className="mt-0.5" />
+                  Je confirme l’ouverture d’une nouvelle campagne sur une commune déjà couverte par une campagne clôturée (traitement à confirmer par la Direction).
+                </label>
+              )}
+            </div>
+          )}
+          {kin && ref && (
+            <div className="col-span-2 space-y-1.5">
+              <Label className="flex justify-between">
+                Quartiers couverts <span className="font-normal text-muted-foreground">{sel.size}/{ref.quartiers.length} · <button type="button" className="text-brand-azure hover:underline" onClick={() => setSel(sel.size === ref.quartiers.length ? new Set() : new Set(ref.quartiers))}>{sel.size === ref.quartiers.length ? "aucun" : "tous"}</button></span>
+              </Label>
+              <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto rounded-xl border p-2 sm:grid-cols-3">
+                {ref.quartiers.map((q) => (
+                  <label key={q} className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-muted">
+                    <Checkbox checked={sel.has(q)} onCheckedChange={(v) => setSel((s) => { const n = new Set(s); if (v) n.add(q); else n.delete(q); return n })} />
+                    {q}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {!kin && (
+            <div className="col-span-2 space-y-1.5">
+              <Label>Zones (quartiers), séparées par des virgules</Label>
+              <Textarea rows={3} value={f.quartiers} onChange={(e) => set("quartiers")(e.target.value)} placeholder="Mvuzi, Nzanza, Matadi-Centre…" />
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Début</Label>
             <Input type="date" value={f.debut} onChange={(e) => set("debut")(e.target.value)} />
@@ -103,17 +166,21 @@ function NewCampagne() {
             <Input inputMode="numeric" value={f.objectif} onChange={(e) => set("objectif")(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>Budget (USD)</Label>
-            <Input inputMode="numeric" value={f.budget} onChange={(e) => set("budget")(e.target.value)} />
+            <Label>Budget par quartier (USD, frais MM inclus)</Label>
+            <Input inputMode="numeric" value={f.budgetQuartier} onChange={(e) => set("budgetQuartier")(e.target.value)} />
           </div>
           <div className="col-span-2 space-y-1.5">
-            <Label>Zones (quartiers), séparées par des virgules</Label>
-            <Textarea rows={3} value={f.quartiers} onChange={(e) => set("quartiers")(e.target.value)} placeholder="Matonge, Yolo-Nord, Yolo-Sud, Immo-Congo…" />
+            <Label>Superviseur</Label>
+            <Select value={f.superviseurId} onValueChange={set("superviseurId")}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(SUPERVISEURS).map(([id, n]) => <SelectItem key={id} value={id}>{n}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
         </div>
         <DialogFooter>
+          <span className="mr-auto self-center text-xs text-muted-foreground">Budget total : <b className="font-mono text-foreground">{usd((Number(f.budgetQuartier) || 0) * (kin ? sel.size : f.quartiers.split(/[,\n]/).filter((x) => x.trim()).length))}</b></span>
           <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
-          <Button onClick={submit}>Créer la campagne</Button>
+          <Button onClick={submit} disabled={!!active || (cloturees.length > 0 && !confirmeCloturee)}>Créer la campagne</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -121,17 +188,17 @@ function NewCampagne() {
 }
 
 export default function View() {
-  const { user, campagnes, zones, agents, paiements } = useScope()
+  const { user, campagnes, zones, agents, paiements, affectations } = useScope()
   const [filtre, setFiltre] = useState<CampagneStatut | "all">("all")
   const list = campagnes.filter((c) => filtre === "all" || c.statut === filtre)
-  const rows = list.map((c) => ({ c, m: campagneMetrics(c, zones, agents, paiements) }))
+  const rows = list.map((c) => ({ c, m: campagneMetrics(c, zones, agents, paiements, affectations) }))
 
   return (
     <>
       <PageHeader
         eyebrow="Pilotage"
         title="Campagnes d’adressage"
-        description="Chaque campagne couvre une entité (commune, ville, province) découpée en zones suivies selon leur état d’avancement."
+        description="Chaque campagne couvre une commune du référentiel (ou une ville, une province) découpée en quartiers suivis selon leur état d’avancement. Une seule campagne active à la fois par commune."
         actions={
           <>
             <ExportMenu

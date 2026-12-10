@@ -2,7 +2,6 @@
 
 import "leaflet/dist/leaflet.css"
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
-import { useTheme } from "next-themes"
 import { Circle, CircleMarker, LayersControl, MapContainer, ScaleControl, TileLayer, Tooltip } from "react-leaflet"
 import { latLngBounds, type Map as LeafletMap } from "leaflet"
 import { Crosshair, Eye, EyeOff, LocateFixed, Maximize2, Minimize2, Search, X } from "lucide-react"
@@ -29,23 +28,18 @@ export interface GeoZoneMapProps {
 const RAYON = 380
 
 /**
- * Fonds de carte gratuits et sans clé d’API — attribution obligatoire.
- * (Les fonds CARTO « basemaps » exigent désormais une clé : ne pas les utiliser.)
+ * Fonds de carte libres, gratuits et sans clé d’API (données OpenStreetMap) — attribution obligatoire.
+ * Ne pas ajouter de fonds propriétaires (Esri/ArcGIS, CARTO, Google, Mapbox…) : ils exigent un compte
+ * ou une licence payante en production.
  */
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-const ESRI_CANVAS = "Fond &copy; Esri, HERE, Garmin, &copy; contributeurs OpenStreetMap"
 const FONDS = [
   { id: "plan", nom: "Plan (OpenStreetMap)", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM, subdomains: "abc", maxZoom: 19 },
   { id: "hot", nom: "Humanitaire (OSM HOT)", url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", attribution: `${OSM}, style <a href="https://www.hotosm.org/">HOT</a>, hébergé par OSM France`, subdomains: "abc", maxZoom: 19 },
-  { id: "clair", nom: "Plan épuré", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", attribution: ESRI_CANVAS, subdomains: "abc", maxZoom: 16 },
-  { id: "sombre", nom: "Plan sombre", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", attribution: ESRI_CANVAS, subdomains: "abc", maxZoom: 16 },
   { id: "topo", nom: "Topographique", url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", attribution: `${OSM}, SRTM | style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`, subdomains: "abc", maxZoom: 17 },
-  { id: "satellite", nom: "Satellite", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attribution: "Imagerie &copy; Esri, Maxar, Earthstar Geographics", subdomains: "abc", maxZoom: 19 },
 ] as const
 
 export default function GeoZoneMapInner({ zones, highlight, highlightLabel = "zone affectée", selected: selectedProp, onSelect, renderActions, className }: GeoZoneMapProps) {
-  const { resolvedTheme } = useTheme()
-  const dark = resolvedTheme === "dark"
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [statuts, setStatuts] = useState<Set<ZoneStatut>>(() => new Set(ZONE_ORDER))
   const [autres, setAutres] = useState(true)
@@ -133,7 +127,7 @@ export default function GeoZoneMapInner({ zones, highlight, highlightLabel = "zo
       return n
     })
 
-  const fondDefaut = dark ? "sombre" : "plan"
+  const fondDefaut = "plan"
   const btn = "flex size-8 items-center justify-center rounded-lg border bg-card/95 text-foreground shadow-sm backdrop-blur hover:bg-muted"
 
   return (

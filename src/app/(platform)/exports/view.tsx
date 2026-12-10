@@ -2,31 +2,25 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- jeux de données hétérogènes exportés par la même grille */
 
 import { useState } from "react"
-import { FileJson, FileSpreadsheet, FileText, Flag, History, Layers, Map as MapIcon, Printer, Scale, Users, UsersRound, Wallet } from "lucide-react"
-import { toast } from "sonner"
+import { Flag, History, Layers, Map as MapIcon, Scale, Users, UsersRound, Wallet } from "lucide-react"
 import { useOnip } from "@/lib/store"
-import { agentName, useScope } from "@/lib/scope"
+import { agentName, isDirection, useScope } from "@/lib/scope"
 import { campagneMetrics, sumBy } from "@/lib/metrics"
-import { AGENT_STATUT, CAMPAGNE_STATUT, FONCTIONS, LOT_STATUT, MODE_LABEL, PAIEMENT_STATUT, ROLES, SUPERVISEURS, ZONE_STATUT } from "@/lib/referentiels"
+import { AGENT_STATUT, CAMPAGNE_STATUT, CANAUX, canalDetail, FONCTIONS, LOT_STATUT, MODE_LABEL, PAIEMENT_STATUT, ROLES, SUPERVISEURS, ZONE_STATUT } from "@/lib/referentiels"
 import { fmtDate, num } from "@/lib/format"
-import { exportRows, type Column, type ExportFormat } from "@/lib/export"
+import { FORMAT_INFO, FORMAT_ORDER, type Column } from "@/lib/export"
 import { cn } from "@/lib/utils"
+import type { Canal } from "@/lib/types"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { PageHeader, Panel } from "@/components/platform/bits"
-
-const FORMATS: { id: ExportFormat; label: string; icon: React.ElementType }[] = [
-  { id: "xlsx", label: "Excel", icon: FileSpreadsheet },
-  { id: "csv", label: "CSV", icon: FileText },
-  { id: "pdf", label: "PDF", icon: Printer },
-  { id: "json", label: "JSON", icon: FileJson },
-]
+import { FORMAT_ICON, PageHeader, Panel, useExport } from "@/components/platform/bits"
 
 type Dataset = { id: string; label: string; desc: string; icon: React.ElementType; rows: unknown[]; columns: Column<never>[]; dir?: boolean }
 
 export default function View() {
-  const { user, campagnes, zones, agents, groupes, paiements, lots, categories } = useScope()
+  const { user, campagnes, zones, agents, groupes, paiements, lots, categories, affectations } = useScope()
   const evenements = useOnip((s) => s.evenements)
   const [camp, setCamp] = useState("all")
+  const run = useExport()
   const inC = <T extends { campagneId: string }>(x: T) => camp === "all" || x.campagneId === camp
   const cc = (id: string) => campagnes.find((c) => c.id === id)
   const ag = (id: string) => agents.find((a) => a.id === id)
@@ -36,7 +30,7 @@ export default function View() {
   const datasets: Dataset[] = [
     ds({
       id: "synthese", label: "Synthèse de pilotage", desc: "Une ligne par campagne : zones par statut, couverture, effectifs, budget, payé et reste à payer.", icon: Flag,
-      rows: campagnes.filter((c) => camp === "all" || c.id === camp).map((c) => ({ c, m: campagneMetrics(c, zones, agents, paiements) })),
+      rows: campagnes.filter((c) => camp === "all" || c.id === camp).map((c) => ({ c, m: campagneMetrics(c, zones, agents, paiements, affectations) })),
       columns: [
         { key: "code", label: "Code", value: (r: any) => r.c.code },
         { key: "campagne", label: "Campagne", value: (r: any) => r.c.nom },
@@ -64,7 +58,7 @@ export default function View() {
       ],
     }),
     ds({
-      id: "agents", label: "Registre des agents", desc: "Fiches agents : identité, fonction, affectation, téléphone et opérateur mobile money.", icon: Users, rows: agents.filter(inC),
+      id: "agents", label: "Registre des agents", desc: "Fiches agents : identité, fonction, affectation, téléphone et mode de règlement (mobile money, banque, espèces).", icon: Users, rows: agents.filter(inC),
       columns: [
         { key: "matricule", label: "Matricule", value: (a) => a.matricule },
         { key: "nom", label: "Nom complet", value: (a) => agentName(a) },
@@ -74,6 +68,8 @@ export default function View() {
         { key: "equipe", label: "Équipe", value: (a) => groupes.find((g) => g.id === a.groupeId)?.nom },
         { key: "telephone", label: "Téléphone", value: (a) => a.telephone },
         { key: "operateur", label: "Opérateur", value: (a) => a.operateur },
+        { key: "mode", label: "Mode de règlement", value: (a) => CANAUX[a.canal as Canal].label },
+        { key: "moyen", label: "Banque / caisse", value: (a) => (a.canal === "mobile_money" ? "" : canalDetail(a)) },
         { key: "statut", label: "Statut", value: (a) => AGENT_STATUT[a.statut as keyof typeof AGENT_STATUT].label },
         { key: "fiches", label: "Fiches", value: (a) => a.fiches },
         { key: "jours", label: "Jours", value: (a) => a.joursPrestes },
@@ -91,22 +87,23 @@ export default function View() {
       ],
     }),
     ds({
-      id: "paiements", label: "Paiements des agents", desc: "Toutes les lignes de paie : calcul, statut et référence opérateur.", icon: Wallet, rows: paiements.filter(inC),
+      id: "paiements", label: "Paiements des agents", desc: "Toutes les lignes de paie : calcul, mode de règlement (mobile money, banque, espèces), statut et référence.", icon: Wallet, rows: paiements.filter(inC),
       columns: [
         { key: "lot", label: "Lot", value: (p) => p.lotId },
         { key: "semaine", label: "Semaine", value: (p) => p.semaine },
         { key: "matricule", label: "Matricule", value: (p) => ag(p.agentId)?.matricule },
         { key: "agent", label: "Agent", value: (p) => agentName(ag(p.agentId)) },
-        { key: "operateur", label: "Opérateur", value: (p) => p.operateur },
+        { key: "mode", label: "Mode de règlement", value: (p) => CANAUX[p.canal as Canal].label },
+        { key: "moyen", label: "Opérateur / banque / caisse", value: (p) => canalDetail(p) },
         { key: "telephone", label: "Téléphone", value: (p) => ag(p.agentId)?.telephone },
         { key: "jours", label: "Jours", value: (p) => p.jours },
         { key: "net", label: "Net (USD)", value: (p) => p.net },
         { key: "statut", label: "Statut", value: (p) => PAIEMENT_STATUT[p.statut as keyof typeof PAIEMENT_STATUT].label },
-        { key: "reference", label: "Réf. opérateur", value: (p) => p.reference ?? p.motifEchec ?? "" },
+        { key: "reference", label: "Réf. de règlement", value: (p) => p.reference ?? p.motifEchec ?? "" },
       ],
     }),
     ds({
-      id: "lots", label: "Lots de paie", desc: "Circuit de validation : dates d’attestation, de validation, d’approbation et de décaissement.", icon: Layers, rows: lots.filter(inC),
+      id: "lots", label: "Lots de paie", desc: "Circuit : dates d’attestation, de validation (DGA), d’approbation (DG) et de confirmation des paiements.", icon: Layers, rows: lots.filter(inC),
       columns: [
         { key: "lot", label: "Lot", value: (l) => l.id },
         { key: "campagne", label: "Campagne", value: (l) => cc(l.campagneId)?.code },
@@ -115,8 +112,10 @@ export default function View() {
         { key: "montant", label: "Montant (USD)", value: (l) => Math.round(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net) * 100) / 100 },
         { key: "beneficiaires", label: "Bénéficiaires", value: (l) => paiements.filter((p) => p.lotId === l.id).length },
         { key: "soumis", label: "Soumis le", value: (l) => (l.soumisLe ? fmtDate(l.soumisLe, "dd/MM/yyyy") : "") },
-        { key: "valide", label: "Validé le", value: (l) => (l.valideLe ? fmtDate(l.valideLe, "dd/MM/yyyy") : "") },
-        { key: "decaisse", label: "Décaissé le", value: (l) => (l.decaisseLe ? fmtDate(l.decaisseLe, "dd/MM/yyyy") : "") },
+        { key: "valide", label: "Validé le (DGA)", value: (l) => (l.valideLe ? fmtDate(l.valideLe, "dd/MM/yyyy") : "") },
+        { key: "approuve", label: "Approuvé le (DG)", value: (l) => (l.approuveLe ? fmtDate(l.approuveLe, "dd/MM/yyyy") : "") },
+        { key: "decaisse", label: "Paiements confirmés le", value: (l) => (l.decaisseLe ? fmtDate(l.decaisseLe, "dd/MM/yyyy") : "") },
+        { key: "fiches", label: "Fiches de présence jointes", value: (l) => (l.attestation?.fiches ?? []).join(", ") },
       ],
     }),
     ds({
@@ -137,14 +136,14 @@ export default function View() {
         { key: "cible", label: "Objet", value: (e) => e.cible },
       ],
     }),
-  ].filter((d) => !d.dir || user.role === "dg" || user.role === "dga")
+  ].filter((d) => !d.dir || isDirection(user.role))
 
   return (
     <>
       <PageHeader
         eyebrow="Données"
         title="Exports & rapports"
-        description="Toutes les données de pilotage exportables en Excel, CSV, PDF ou JSON — pour les rapports de la Direction générale, les partenaires financiers et l’intégration aux outils existants de l’ONIP."
+        description="Rapports professionnels en Excel, Word et PDF (indicateurs clés, graphiques en couleurs, tableaux mis en forme) et données brutes en CSV ou JSON — pour la Direction générale, les partenaires financiers et l’intégration aux outils existants de l’ONIP."
         actions={
           <Select value={camp} onValueChange={setCamp}>
             <SelectTrigger className="h-9 w-64 rounded-xl"><SelectValue /></SelectTrigger>
@@ -168,21 +167,22 @@ export default function View() {
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px]">{num(d.rows.length)} lignes</span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">{d.desc}</p>
-                <div className="mt-4 grid grid-cols-4 gap-2">
-                  {FORMATS.map((f) => (
-                    <button
-                      key={f.id}
-                      disabled={!d.rows.length}
-                      onClick={() => {
-                        exportRows(d.rows as never[], d.columns, f.id, { name: d.id, title: d.label, subtitle: scopeLabel })
-                        toast.success(`${d.label} — export ${f.label} généré`)
-                      }}
-                      className={cn("flex flex-col items-center gap-1 rounded-xl border py-2.5 text-xs font-medium transition-all hover:-translate-y-0.5 hover:border-brand-azure/50 hover:bg-accent/40 disabled:opacity-40")}
-                    >
-                      <f.icon className="size-4 text-brand-azure" />
-                      {f.label}
-                    </button>
-                  ))}
+                <div className="mt-4 grid grid-cols-5 gap-2">
+                  {FORMAT_ORDER.map((id) => {
+                    const { icon: Icon, color } = FORMAT_ICON[id]
+                    return (
+                      <button
+                        key={id}
+                        disabled={!d.rows.length}
+                        title={FORMAT_INFO[id].hint}
+                        onClick={() => run(d.rows as never[], d.columns, id, { name: d.id, title: d.label, subtitle: scopeLabel })}
+                        className={cn("flex flex-col items-center gap-1 rounded-xl border py-2.5 text-xs font-medium transition-all hover:-translate-y-0.5 hover:border-brand-azure/50 hover:bg-accent/40 disabled:opacity-40")}
+                      >
+                        <Icon className={cn("size-4", color)} />
+                        {FORMAT_INFO[id].label}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             </div>

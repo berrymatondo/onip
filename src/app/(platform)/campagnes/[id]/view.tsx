@@ -7,8 +7,8 @@ import { ArrowLeft, CalendarRange, CircleDollarSign, Home, Map as MapIcon, MapPi
 import { toast } from "sonner"
 import { useOnip } from "@/lib/store"
 import { agentName, can, useScope } from "@/lib/scope"
-import { campagneMetrics, sumBy } from "@/lib/metrics"
-import { FONCTIONS, SUPERVISEURS, ZONE_ORDER, ZONE_STATUT } from "@/lib/referentiels"
+import { budgetZones, campagneMetrics, sumBy } from "@/lib/metrics"
+import { CANAUX, FONCTIONS, SUPERVISEURS, ZONE_ORDER, ZONE_STATUT } from "@/lib/referentiels"
 import { daysBetween, fmtDate, fromNow, num, pct, usd } from "@/lib/format"
 import type { Zone, ZoneStatut } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -22,7 +22,7 @@ import { GeoZoneMap } from "@/components/platform/geo-map"
 export default function View() {
   const { id } = useParams<{ id: string }>()
   const zoneParam = useSearchParams().get("zone")
-  const { user, campagnes, zones, agents, paiements, activites, lots, groupes } = useScope()
+  const { user, campagnes, zones, agents, paiements, activites, lots, groupes, affectations, categories } = useScope()
   const setZoneStatut = useOnip((s) => s.setZoneStatut)
   const showMap = useOnip((s) => s.showMap)
   const toggleMap = useOnip((s) => s.toggleMap)
@@ -31,7 +31,8 @@ export default function View() {
 
   if (!c) return <Empty icon={MapIcon} title="Campagne introuvable" text="Elle n’existe pas ou ne fait pas partie de votre périmètre." />
 
-  const m = campagneMetrics(c, zones, agents, paiements)
+  const m = campagneMetrics(c, zones, agents, paiements, affectations)
+  const b = budgetZones(m.zones, affectations, paiements, categories)
   const cz = m.zones
   const cg = groupes.filter((g) => g.campagneId === c.id)
   const cl = lots.filter((l) => l.campagneId === c.id).sort((a, b) => b.creeLe.localeCompare(a.creeLe))
@@ -63,7 +64,7 @@ export default function View() {
             </div>
             <h1 className="mt-1 text-2xl font-bold md:text-3xl">{c.nom}</h1>
             <p className="text-sm text-muted-foreground">
-              {c.entite} · Province de {c.province} · Superviseur : <b className="text-foreground">{SUPERVISEURS[c.superviseurId]}</b>
+              {c.entite}{c.commune ? ` (référentiel de Kinshasa)` : ""} · Province de {c.province} · Superviseur : <b className="text-foreground">{SUPERVISEURS[c.superviseurId]}</b>
             </p>
           </div>
           <div className="w-full max-w-sm">
@@ -84,7 +85,7 @@ export default function View() {
         <Kpi icon={MapIcon} label="Zones terminées" value={m.counts.terminee} hint={`${m.counts.en_cours} en cours · ${m.counts.preparation} en préparation`} accent="bg-brand-navy" />
         <Kpi icon={Home} label="Ménages recensés" value={m.menages} format={num} hint={`${pct(m.couverture)} de ${num(m.objectif)} · ${num(m.adresses)} adresses`} accent="bg-brand-azure" />
         <Kpi icon={Users} label="Agents actifs" value={m.actifs} hint={`${m.agents.length} personnes mobilisées · ${cg.length} équipes`} accent="bg-cyan-600" />
-        <Kpi icon={CircleDollarSign} label="Budget consommé" value={m.consommation} format={(n) => pct(n)} hint={`${usd(m.pay.total)} / ${usd(c.budgetUSD)} · reste à payer ${usd(m.pay.reste)}`} accent="bg-emerald-600" />
+        <Kpi icon={CircleDollarSign} label="Solde budgétaire" value={b.solde} format={usd} hint={`Budget ${usd(b.budget)} · payé ${usd(b.paye)} · prévu ${usd(b.prevision)}`} accent="bg-emerald-600" href="/budget" />
       </div>
 
       <Tabs defaultValue={zoneParam ? "zones" : "apercu"} className="mt-6">
@@ -243,6 +244,7 @@ export default function View() {
                   { key: "equipe", label: "Équipe", value: (a) => cg.find((g) => g.id === a.groupeId)?.nom },
                   { key: "telephone", label: "Téléphone", value: (a) => a.telephone },
                   { key: "operateur", label: "Opérateur", value: (a) => a.operateur },
+                  { key: "mode", label: "Mode de règlement", value: (a) => CANAUX[a.canal].label },
                   { key: "fiches", label: "Fiches validées", value: (a) => a.fiches },
                   { key: "jours", label: "Jours prestés", value: (a) => a.joursPrestes },
                 ]}
@@ -293,7 +295,7 @@ export default function View() {
             <Panel title="Paie hebdomadaire" subtitle="Payé et reste à payer par semaine" className="xl:col-span-3">
               {cp.length ? <PayrollWeeksChart paiements={cp} /> : <Empty icon={Wallet} title="Aucun paiement" text="La paie démarre après la première semaine de terrain." />}
             </Panel>
-            <Panel title="Lots de paie" subtitle="Circuit : attestation → validation DGA → approbation DG → mobile money" className="xl:col-span-2">
+            <Panel title="Lots de paie" subtitle="Circuit : attestation superviseur → validation DGA → approbation DG → paiement hors plateforme → confirmation" className="xl:col-span-2">
               <div className="space-y-2">
                 {cl.length === 0 && <p className="text-sm text-muted-foreground">Aucun lot pour l’instant.</p>}
                 {cl.map((l) => {
@@ -369,7 +371,7 @@ export default function View() {
                       </button>
                     ))}
                   </div>
-                  {!editable && <p className="mt-2 text-[11px] text-muted-foreground">Seuls le DGA et le superviseur peuvent modifier l’état d’une zone.</p>}
+                  {!editable && <p className="mt-2 text-[11px] text-muted-foreground">Seuls le DGA, le superviseur et le chef d’équipe peuvent modifier l’état d’une zone.</p>}
                 </div>
                 <div>
                   <div className="mb-2 text-xs font-semibold">Agents de l’équipe</div>

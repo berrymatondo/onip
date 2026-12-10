@@ -14,7 +14,9 @@ import { Empty, ExportMenu, PageHeader, Panel } from "@/components/platform/bits
 const ROLE_TONE: Record<Role, string> = {
   dg: "bg-brand-navy text-white dark:bg-sky-400 dark:text-brand-deep",
   dga: "bg-brand-azure text-white",
+  dgaf: "bg-emerald-700 text-white",
   superviseur: "bg-secondary text-secondary-foreground",
+  chef_equipe: "bg-amber-600 text-white",
   agent: "bg-brand-gold text-brand-deep",
 }
 
@@ -65,7 +67,7 @@ export default function View() {
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une action, un lot, une zone…" className="h-9 rounded-xl pl-9" />
           </div>
           <div className="flex gap-1 rounded-xl border bg-muted/40 p-1">
-            {(["all", "dg", "dga", "superviseur", "agent"] as const).map((r) => (
+            {(["all", "dg", "dga", "dgaf", "superviseur", "chef_equipe", "agent"] as const).map((r) => (
               <button key={r} onClick={() => setRole(r)} className={cn("rounded-lg px-3 py-1 text-xs font-medium", role === r ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                 {r === "all" ? "Tous" : ROLES[r].short}
               </button>

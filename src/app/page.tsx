@@ -1,9 +1,10 @@
 import Link from "next/link"
 import {
   ArrowRight, BarChart3, CheckCircle2, CircleDollarSign, FileDown, FileSignature, History, KeyRound, LayoutDashboard, Lock, Map as MapIcon,
-  Network, ShieldCheck, Smartphone, Sparkles, Users, Wallet, CheckCheck,
+  Network, ShieldCheck, Smartphone, Stamp, Sparkles, Users, Wallet, CheckCheck,
 } from "lucide-react"
 import { Logo } from "@/components/brand/logo"
+import { PoweredBy } from "@/components/brand/powered-by"
 import { Button } from "@/components/ui/button"
 import { PersonaGrid } from "@/components/landing/persona-grid"
 import { LivePreview } from "@/components/landing/live-preview"
@@ -25,25 +26,26 @@ const MODULES = [
   },
   {
     icon: Wallet,
-    title: "Payroll mobile money",
-    text: "Paie des personnes temporaires recrutées pour les opérations, avec historique complet.",
-    points: ["Catégories de paiement et barèmes", "Payé / reste à payer en temps réel", "M-Pesa, Orange Money, Airtel Money, Afrimoney"],
+    title: "Payroll multicanal",
+    text: "Paie des personnes temporaires recrutées pour les opérations, avec l’historique complet des règlements.",
+    points: ["Catégories de paiement et barèmes", "Payé / reste à payer en temps réel", "Mobile money (M-Pesa, Orange, Airtel, Afrimoney), banque et espèces"],
   },
 ]
 
 const CIRCUIT = [
-  { icon: FileSignature, who: "Superviseur", title: "Attestation", text: "Présences et fiches validées de la semaine." },
-  { icon: CheckCheck, who: "DGA", title: "Validation", text: "Contrôle du lot, renvoi motivé si besoin." },
-  { icon: ShieldCheck, who: "DG", title: "Approbation", text: "Ordre de paiement des montants." },
-  { icon: Smartphone, who: "Opérateurs", title: "Décaissement", text: "Envoi mobile money, accusés et relances." },
+  { icon: FileSignature, who: "Superviseur", title: "Attestation", text: "Fin des travaux dans la zone, fiches de présence jointes." },
+  { icon: CheckCheck, who: "DGA", title: "Validation", text: "Contrôle du lot, renvoi avec une note motivée si besoin." },
+  { icon: ShieldCheck, who: "DG", title: "Approbation", text: "Approbation des montants à payer." },
+  { icon: Smartphone, who: "Personnes habilitées", title: "Paiement", text: "Exécuté hors plateforme : mobile money, banque ou espèces." },
+  { icon: Stamp, who: "DGA chargée des Finances", title: "Confirmation", text: "Alimente le journal et actualise les montants payés." },
 ]
 
 const TRUST = [
-  { icon: Lock, title: "Habilitations par profil", text: "DG, DGA, superviseur, agent : chacun voit son périmètre, et rien de plus." },
+  { icon: Lock, title: "Habilitations par profil", text: "DG, DGA, DGA chargée des Finances, superviseur, chef d’équipe, agent : chacun voit son périmètre, et rien de plus." },
   { icon: History, title: "Journal d’activité", text: "Chaque changement de statut, validation et paiement est horodaté et attribué." },
-  { icon: FileDown, title: "Exports multi-formats", text: "Excel, CSV, PDF et JSON pour tous les jeux de données." },
+  { icon: FileDown, title: "Exports multi-formats", text: "Rapports Excel, Word et PDF avec graphiques, données CSV et JSON." },
   { icon: Network, title: "Articulé avec l’existant", text: "Application terrain, RH interne, tablettes, FDSU : pas de double saisie." },
-  { icon: KeyRound, title: "Séparation des tâches", text: "Celui qui atteste ne valide pas ; celui qui valide n’approuve pas." },
+  { icon: KeyRound, title: "Séparation des tâches", text: "Celui qui atteste ne valide pas, celui qui valide n’approuve pas, celui qui approuve ne paie pas." },
   { icon: BarChart3, title: "Décision fondée sur les données", text: "Indicateurs consolidés pour le comité directeur et les partenaires." },
 ]
 
@@ -86,7 +88,7 @@ export default function Home() {
             </h1>
             <p className="mt-6 max-w-xl text-base text-white/70 md:text-lg">
               Le tableau de bord de la Direction générale pour suivre l’avancement des zones, superviser les agents de terrain et payer chacun d’eux,
-              à temps, par mobile money.
+              à temps, par mobile money, virement bancaire ou en espèces.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-12 rounded-xl bg-brand-gold px-6 text-base font-semibold text-brand-deep shadow-lg shadow-brand-gold/20 hover:bg-brand-gold/90">
@@ -101,8 +103,8 @@ export default function Home() {
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-6">
               {[
                 ["3", "statuts de zone suivis"],
-                ["4", "profils d’accès"],
-                ["4", "formats d’export"],
+                ["5", "profils d’accès"],
+                ["5", "formats d’export"],
               ].map(([v, l]) => (
                 <div key={l}>
                   <dt className="font-heading text-3xl font-bold">{v}</dt>
@@ -170,11 +172,11 @@ export default function Home() {
             <div className="max-w-2xl">
               <div className="text-xs font-semibold tracking-[0.25em] text-brand-azure uppercase">Rémunération des agents</div>
               <h2 className="mt-3 text-3xl font-bold md:text-5xl">Un circuit de paie lisible et contrôlé</h2>
-              <p className="mt-4 text-muted-foreground">Chaque semaine, un lot de paie par campagne suit quatre étapes. À tout moment, la Direction sait ce qui a été payé et ce qui reste à payer.</p>
+              <p className="mt-4 text-muted-foreground">Chaque semaine, un lot de paie par campagne suit cinq étapes, de l’attestation par le superviseur à la confirmation des paiements exécutés hors plateforme. À tout moment, la Direction sait ce qui a été payé et ce qui reste à payer.</p>
             </div>
             <CircleDollarSign className="hidden size-16 text-brand-azure/30 md:block" />
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
             {CIRCUIT.map((s, i) => (
               <div key={s.title} className="relative rounded-3xl border bg-card p-6">
                 <div className="flex items-center justify-between">
@@ -199,7 +201,7 @@ export default function Home() {
             <div className="max-w-2xl">
               <div className="text-xs font-semibold tracking-[0.25em] text-brand-azure uppercase">Démonstration interactive</div>
               <h2 className="mt-3 text-3xl font-bold md:text-5xl">Entrez avec un profil</h2>
-              <p className="mt-4 text-muted-foreground">Quatre profils, quatre périmètres. Faites avancer un lot de paie de l’attestation au décaissement en changeant de profil à tout moment.</p>
+              <p className="mt-4 text-muted-foreground">Cinq profils, chacun son périmètre. Faites avancer un lot de paie de l’attestation au décaissement en changeant de profil à tout moment.</p>
             </div>
             <p className="max-w-xs text-xs text-muted-foreground">Données entièrement fictives, conservées uniquement dans votre navigateur. Aucune base de données.</p>
           </div>
@@ -255,6 +257,11 @@ export default function Home() {
             Prototype de démonstration du tableau de bord de pilotage des campagnes d’adressage, préparé pour l’Office national d’identification de la population (RDC).
             Toutes les données affichées sont fictives.
           </p>
+        </div>
+        <div className="border-t">
+          <div className="mx-auto flex max-w-7xl justify-center px-5 py-4 md:justify-end md:px-8">
+            <PoweredBy />
+          </div>
         </div>
       </footer>
     </div>

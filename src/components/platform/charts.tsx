@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { motion } from "motion/react"
 import type { Activite, Paiement, Zone } from "@/lib/types"
-import { OPERATEURS, ZONE_STATUT } from "@/lib/referentiels"
+import { CANAL_ORDER, CANAUX, OPERATEURS, ZONE_STATUT } from "@/lib/referentiels"
 import { fmtDate, num, usd } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -147,22 +147,27 @@ export function PayrollWeeksChart({ paiements }: { paiements: Paiement[] }) {
   )
 }
 
-/** Répartition des montants payés par opérateur mobile money (barres horizontales, étiquetées). */
-export function OperatorBars({ paiements }: { paiements: Paiement[] }) {
-  const rows = OPERATEURS.map((o) => {
-    const ps = paiements.filter((p) => p.operateur === o.id && p.statut === "paye")
-    return { ...o, total: ps.reduce((a, p) => a + p.net, 0), n: ps.length }
+/**
+ * Répartition des montants payés par mode de règlement (mobile money, virement bancaire, espèces),
+ * avec le détail par opérateur sous le mobile money.
+ */
+export function CanalBars({ paiements }: { paiements: Paiement[] }) {
+  const paid = paiements.filter((p) => p.statut === "paye")
+  const rows = CANAL_ORDER.map((c) => {
+    const ps = paid.filter((p) => p.canal === c)
+    return { id: c, ...CANAUX[c], ps, total: ps.reduce((a, p) => a + p.net, 0) }
   })
   const max = Math.max(1, ...rows.map((r) => r.total))
   const sum = rows.reduce((a, r) => a + r.total, 0) || 1
+  const unit = { mobile_money: "transactions", banque: "virements", especes: "remises en caisse" } as const
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {rows.map((r, i) => (
         <div key={r.id}>
           <div className="mb-1 flex items-baseline justify-between text-xs">
             <span className="flex items-center gap-1.5 font-medium">
               <span className="size-2.5 rounded-sm" style={{ background: r.color }} />
-              {r.id}
+              {r.label}
             </span>
             <span className="font-mono">
               <b>{usd(r.total)}</b> <span className="text-muted-foreground">· {Math.round((r.total / sum) * 100)} %</span>
@@ -171,7 +176,20 @@ export function OperatorBars({ paiements }: { paiements: Paiement[] }) {
           <div className="h-2 rounded-full bg-muted">
             <motion.div className="h-full rounded-full" style={{ background: r.color }} initial={{ width: 0 }} animate={{ width: `${(r.total / max) * 100}%` }} transition={{ duration: 0.8, delay: i * 0.06 }} />
           </div>
-          <div className="mt-0.5 text-[10px] text-muted-foreground">{num(r.n)} transactions confirmées</div>
+          <div className="mt-0.5 text-[10px] text-muted-foreground">{num(r.ps.length)} {unit[r.id]} confirmé(e)s</div>
+          {r.id === "mobile_money" && r.total > 0 && (
+            <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 border-l-2 pl-2 text-[10px] text-muted-foreground">
+              {OPERATEURS.map((o) => {
+                const t = r.ps.filter((p) => p.operateur === o.id).reduce((a, p) => a + p.net, 0)
+                return (
+                  <span key={o.id} className="flex justify-between gap-2">
+                    <span>{o.id}</span>
+                    <span className="font-mono text-foreground">{usd(t)}</span>
+                  </span>
+                )
+              })}
+            </div>
+          )}
         </div>
       ))}
     </div>

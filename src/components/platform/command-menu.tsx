@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { BookOpen, FileDown, Flag, History, LayoutDashboard, Map as MapIcon, MapPin, Network, Scale, UserRound, Users, UsersRound, Wallet } from "lucide-react"
-import { useScope, agentName } from "@/lib/scope"
+import { useScope, agentName, isDirection, isTerrain } from "@/lib/scope"
 import { FONCTIONS, ZONE_STATUT } from "@/lib/referentiels"
 import {
   Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
@@ -11,7 +11,7 @@ import {
 export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const router = useRouter()
   const { user, campagnes, zones, agents } = useScope()
-  const staff = user.role !== "agent"
+  const staff = !isTerrain(user.role)
   const go = (href: string) => {
     onOpenChange(false)
     router.push(href)
@@ -20,14 +20,17 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard, show: true },
     { href: "/campagnes", label: "Campagnes d’adressage", icon: Flag, show: staff },
     { href: "/zones", label: "Zones & avancement", icon: MapIcon, show: true },
-    { href: "/agents", label: "Agents (RH)", icon: Users, show: staff },
+    { href: "/registre", label: "Registre des agents", icon: Users, show: staff },
+    { href: "/agents", label: user.role === "chef_equipe" ? "Mon équipe" : "Agents en campagne", icon: Users, show: staff || user.role === "chef_equipe" },
+    { href: "/formulaires", label: "Formulaires papier", icon: FileDown, show: user.role !== "dg" && user.role !== "dgaf" },
+    { href: "/budget", label: "Suivi budgétaire", icon: Wallet, show: staff },
     { href: "/groupes", label: "Groupes & équipes", icon: UsersRound, show: staff },
     { href: "/ma-fiche", label: "Ma fiche agent", icon: UserRound, show: !staff },
     { href: "/paie", label: "Paie & paiements", icon: Wallet, show: true },
-    { href: "/baremes", label: "Catégories & barèmes", icon: Scale, show: user.role === "dg" || user.role === "dga" },
+    { href: "/baremes", label: "Catégories & barèmes", icon: Scale, show: isDirection(user.role) },
     { href: "/exports", label: "Exports & rapports", icon: FileDown, show: staff },
-    { href: "/interoperabilite", label: "Interopérabilité", icon: Network, show: user.role === "dg" || user.role === "dga" },
-    { href: "/journal", label: "Journal d’activité", icon: History, show: user.role === "dg" || user.role === "dga" },
+    { href: "/interoperabilite", label: "Interopérabilité", icon: Network, show: isDirection(user.role) },
+    { href: "/journal", label: "Journal d’activité", icon: History, show: isDirection(user.role) },
     { href: "/documentation", label: "Documentation", icon: BookOpen, show: true },
   ].filter((p) => p.show)
 

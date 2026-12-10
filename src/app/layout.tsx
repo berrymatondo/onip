@@ -13,8 +13,11 @@ export const metadata: Metadata = {
     template: "%s · ONIP Pilotage",
   },
   description:
-    "Tableau de bord de la Direction générale de l’Office national d’identification de la population (RDC) : avancement des campagnes d’adressage par zone, supervision des agents et paie mobile money.",
+    "Tableau de bord de la Direction générale de l’Office national d’identification de la population (RDC) : avancement des campagnes d’adressage par zone, supervision des agents et paie (mobile money, banque, espèces).",
+  manifest: "/manifest.webmanifest",
 }
+
+export const viewport = { themeColor: "#0b1b3a" }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -23,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geist.variable} ${sora.variable} ${jetbrains.variable} h-full antialiased`}
     >
-      <body className="min-h-full">
+      <body className="min-h-full" cz-shortcut-listen="true">
         <Providers>{children}</Providers>
       </body>
     </html>

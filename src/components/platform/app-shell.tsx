@@ -2,21 +2,24 @@
 
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import { motion } from "motion/react"
 import {
   Bell, BookOpen, Check, ChevronsUpDown, FileDown, History, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, Network, PanelLeftClose, PanelLeftOpen,
-  RotateCcw, Scale, Search, Sun, UserRound, Users, UsersRound, Wallet, Flag,
+  RotateCcw, Scale, Search, Sun, UserRound, Users, UsersRound, Wallet, Flag, BookUser, PiggyBank, ScanLine, Wifi, WifiOff, SignalLow, RefreshCw, CloudUpload,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useCurrentUser, useHydrated, useOnip } from "@/lib/store"
 import { lotAttend } from "@/lib/scope"
+import { useReseau } from "@/lib/offline"
+import { Switch } from "@/components/ui/switch"
 import { ROLES, USERS } from "@/lib/referentiels"
 import type { Role } from "@/lib/types"
 import { fromNow } from "@/lib/format"
 import { Logo, LogoMark } from "@/components/brand/logo"
+import { PoweredBy } from "@/components/brand/powered-by"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
@@ -28,10 +31,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Skeleton } from "@/components/ui/skeleton"
 import { CommandMenu } from "./command-menu"
 
-type NavItem = { href: string; label: string; icon: React.ElementType; roles?: Role[]; badge?: "lots"; agentLabel?: string }
+type NavItem = { href: string; label: string; icon: React.ElementType; roles?: Role[]; badge?: "lots" | "formulaires"; agentLabel?: string }
 
-const STAFF: Role[] = ["dg", "dga", "superviseur"]
-const DIRECTION: Role[] = ["dg", "dga"]
+const STAFF: Role[] = ["dg", "dga", "dgaf", "superviseur"]
+const DIRECTION: Role[] = ["dg", "dga", "dgaf"]
+const TERRAIN: Role[] = ["chef_equipe", "agent"]
 
 const NAV: { group: string; items: NavItem[] }[] = [
   {
@@ -40,19 +44,22 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/campagnes", label: "Campagnes", icon: Flag, roles: STAFF },
       { href: "/zones", label: "Zones & avancement", icon: MapIcon, agentLabel: "Mes zones" },
+      { href: "/formulaires", label: "Formulaires papier", icon: ScanLine, badge: "formulaires", roles: ["dga", "superviseur", "chef_equipe", "agent"] },
     ],
   },
   {
     group: "Ressources humaines",
     items: [
-      { href: "/agents", label: "Agents", icon: Users, roles: STAFF },
+      { href: "/registre", label: "Registre des agents", icon: BookUser, roles: STAFF },
+      { href: "/agents", label: "Agents en campagne", icon: Users, roles: [...STAFF, "chef_equipe"], agentLabel: "Mon équipe" },
       { href: "/groupes", label: "Groupes & équipes", icon: UsersRound, roles: STAFF },
-      { href: "/ma-fiche", label: "Ma fiche agent", icon: UserRound, roles: ["agent"] },
+      { href: "/ma-fiche", label: "Ma fiche agent", icon: UserRound, roles: TERRAIN },
     ],
   },
   {
     group: "Paie",
     items: [
+      { href: "/budget", label: "Suivi budgétaire", icon: PiggyBank, roles: STAFF },
       { href: "/paie", label: "Paie & paiements", icon: Wallet, badge: "lots", agentLabel: "Mes paiements" },
       { href: "/baremes", label: "Catégories & barèmes", icon: Scale, roles: DIRECTION },
     ],
@@ -75,11 +82,18 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
   const pathname = usePathname()
   const user = useCurrentUser()
   const lots = useOnip((s) => s.lots)
-  const campagnes = useOnip((s) => s.campagnes)
+  const groupes = useOnip((s) => s.groupes)
+  const agents = useOnip((s) => s.agents)
+  const formulaires = useOnip((s) => s.formulaires)
   const pending = useMemo(() => {
-    const mine = user.role === "superviseur" ? new Set(campagnes.filter((c) => c.superviseurId === user.id).map((c) => c.id)) : null
+    const mine = user.role === "superviseur" ? new Set(groupes.filter((g) => g.superviseurId === user.id).map((g) => g.campagneId)) : null
     return lots.filter((l) => (!mine || mine.has(l.campagneId)) && lotAttend(user, l)).length
-  }, [lots, campagnes, user])
+  }, [lots, groupes, user])
+  const aValider = useMemo(() => {
+    if (user.role !== "chef_equipe") return 0
+    const g = agents.find((a) => a.id === user.agentId)?.groupeId
+    return formulaires.filter((f) => f.groupeId === g && f.statut === "a_valider").length
+  }, [formulaires, agents, user])
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
@@ -104,9 +118,9 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
               )}
               <div className="space-y-0.5">
                 {items.map((item) => {
-                  const label = user.role === "agent" && item.agentLabel ? item.agentLabel : item.label
+                  const label = (user.role === "agent" || user.role === "chef_equipe") && item.agentLabel ? item.agentLabel : item.label
                   const active = pathname === item.href || pathname.startsWith(item.href + "/")
-                  const badge = item.badge === "lots" && pending > 0 ? pending : 0
+                  const badge = item.badge === "lots" ? pending : item.badge === "formulaires" ? aValider : 0
                   const link = (
                     <Link
                       key={item.href}
@@ -162,7 +176,7 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
             </span>
             Environnement de démonstration
           </div>
-          <p className="mt-1 text-[11px] leading-snug text-white/40">Données fictives conservées dans le navigateur. Aucune base de données.</p>
+          <p className="mt-1 text-[11px] leading-snug text-white/40">Données fictives conservées dans le navigateur ; fonctionne hors connexion, synchronisation au retour du réseau.</p>
         </div>
       )}
       {onToggle && (
@@ -222,7 +236,7 @@ function RoleSwitcher() {
             }}
           >
             <Avatar className="size-7">
-              <AvatarFallback className={cn("text-[10px] font-bold", u.role === "dg" || u.role === "dga" ? "bg-brand-navy text-white" : u.role === "agent" ? "bg-brand-gold text-brand-deep" : "bg-secondary")}>
+              <AvatarFallback className={cn("text-[10px] font-bold", u.role === "dg" || u.role === "dga" || u.role === "dgaf" ? "bg-brand-navy text-white" : u.role === "agent" || u.role === "chef_equipe" ? "bg-brand-gold text-brand-deep" : "bg-secondary")}>
                 {u.initiales}
               </AvatarFallback>
             </Avatar>
@@ -284,6 +298,86 @@ function Notifications() {
             ))
           )}
         </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Connexion : en ligne, faible ou hors ligne ; opérations en attente et synchronisation. */
+function Connexion() {
+  const reseau = useReseau()
+  const enAttente = useOnip((s) => s.enAttente)
+  const derniere = useOnip((s) => s.derniereSynchro)
+  const synchroniser = useOnip((s) => s.synchroniser)
+  const showMap = useOnip((s) => s.showMap)
+  const toggleMap = useOnip((s) => s.toggleMap)
+  const prevRef = useRef(reseau)
+
+  // Retour du réseau : synchronisation automatique des opérations saisies hors connexion.
+  useEffect(() => {
+    const prev = prevRef.current
+    prevRef.current = reseau
+    if (prev === "hors_ligne" && reseau !== "hors_ligne") {
+      const n = synchroniser()
+      toast.success("Connexion rétablie", { description: n ? `${n} opération(s) synchronisée(s) avec la base de données.` : "Données à jour." })
+    }
+    if (prev !== "hors_ligne" && reseau === "hors_ligne") toast.warning("Hors connexion", { description: "Vous pouvez continuer à travailler : les saisies seront synchronisées au retour du réseau." })
+    if (reseau === "faible" && prev === "en_ligne" && showMap) toast("Connexion faible détectée", { description: "Activez le mode économe (carte schématique) depuis l’indicateur de connexion." })
+  }, [reseau]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const meta = {
+    en_ligne: { icon: Wifi, label: "En ligne", tone: "text-emerald-600 dark:text-emerald-400" },
+    faible: { icon: SignalLow, label: "Connexion faible", tone: "text-amber-600 dark:text-amber-400" },
+    hors_ligne: { icon: WifiOff, label: "Hors ligne", tone: "text-brand-red" },
+  }[reseau]
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="lg" className="relative gap-1.5 rounded-xl px-2.5" aria-label={`Connexion : ${meta.label}`}>
+          <meta.icon className={cn("size-4", meta.tone)} />
+          <span className="hidden text-xs xl:inline">{meta.label}</span>
+          {enAttente.length > 0 && <span className="rounded-full bg-amber-500 px-1.5 font-mono text-[10px] font-bold text-white">{enAttente.length}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 space-y-3 text-xs">
+        <div className="flex items-center gap-2 font-heading text-sm font-semibold">
+          <meta.icon className={cn("size-4", meta.tone)} /> {meta.label}
+        </div>
+        <p className="text-muted-foreground">
+          {reseau === "hors_ligne"
+            ? "Les écrans déjà consultés restent disponibles. Vos saisies sont enregistrées sur l’appareil et seront envoyées dès le retour du réseau."
+            : reseau === "faible"
+              ? "Débit réduit : privilégiez le mode économe. Les saisies sont enregistrées localement d’abord."
+              : "Les données sont synchronisées avec la base de données."}
+        </p>
+        <div className="rounded-xl border p-3">
+          <div className="flex items-center justify-between">
+            <span className="font-medium">Opérations en attente</span>
+            <b className="font-mono">{enAttente.length}</b>
+          </div>
+          {enAttente.slice(-3).map((o) => (
+            <p key={o.id} className="mt-1 truncate text-[11px] text-muted-foreground">• {o.label}</p>
+          ))}
+          <p className="mt-2 text-[10px] text-muted-foreground">Dernière synchronisation {fromNow(derniere)}</p>
+        </div>
+        <Button
+          size="sm"
+          className="w-full rounded-lg"
+          disabled={reseau === "hors_ligne"}
+          onClick={() => {
+            const n = synchroniser()
+            toast.success(n ? `${n} opération(s) synchronisée(s)` : "Données déjà à jour")
+          }}
+        >
+          {enAttente.length ? <CloudUpload /> : <RefreshCw />} Synchroniser maintenant
+        </Button>
+        <label className="flex items-center justify-between gap-3 border-t pt-3">
+          <span>
+            <span className="block font-medium">Mode économe</span>
+            <span className="text-[11px] text-muted-foreground">Carte schématique sans fond de carte (moins de données).</span>
+          </span>
+          <Switch checked={!showMap} onCheckedChange={toggleMap} />
+        </label>
       </PopoverContent>
     </Popover>
   )
@@ -381,6 +475,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <RotateCcw className="size-4" />
             </Button>
+            {hydrated && <Connexion />}
             <ThemeToggle />
             {hydrated && <Notifications />}
             {hydrated ? <RoleSwitcher /> : <Skeleton className="h-10 w-40 rounded-xl" />}
@@ -405,6 +500,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </div>
+          <footer className="relative mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-1 border-t px-4 py-4 text-[11px] text-muted-foreground sm:flex-row md:px-8">
+            <span>ONIP · Pilotage des campagnes d’adressage — données de démonstration</span>
+            <PoweredBy />
+          </footer>
         </main>
       </div>
       {hydrated && <CommandMenu open={cmd} onOpenChange={setCmd} />}

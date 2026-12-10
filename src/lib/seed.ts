@@ -1,5 +1,5 @@
-import type { Activite, Agent, Campagne, Evenement, Fonction, Groupe, Lot, LotStatut, Operateur, Paiement, Zone, ZoneStatut } from "./types"
-import { CATEGORIES, OPERATEURS } from "./referentiels"
+import type { Activite, Affectation, Agent, Campagne, Canal, Evenement, Fonction, Formulaire, FormulaireChamp, Groupe, Lot, LotStatut, Operateur, Paiement, PieceType, Zone, ZoneStatut } from "./types"
+import { BANQUES, CATEGORIES, OPERATEURS } from "./referentiels"
 import { DAY, addDays, isoWeek, periodLabel, startOfWeek } from "./format"
 
 /** Générateur pseudo-aléatoire déterministe (mêmes données à chaque réinitialisation). */
@@ -17,18 +17,19 @@ function rng(seed: number) {
 const PRENOMS_F = ["Merveille", "Grâce", "Divine", "Christelle", "Bénédicte", "Rachel", "Dorcas", "Nathalie", "Sarah", "Prisca", "Ruth", "Carine", "Chancelvie", "Plamedi", "Esther", "Gloria", "Naomie", "Jolie", "Rebecca", "Ornella"]
 const PRENOMS_M = ["Héritier", "Glody", "Exaucé", "Joël", "Fiston", "Junior", "Josué", "Trésor", "Prince", "Dieudonné", "Espoir", "Gloire", "Bienvenu", "Patrick", "Cédric", "Arsène", "Blaise", "Christian", "Daniel", "Emmanuel", "Fabrice", "Guelor", "Jonathan", "Serge"]
 const NOMS = ["Kabongo", "Mukendi", "Tshibangu", "Ilunga", "Lukusa", "Kalonji", "Mputu", "Nsimba", "Makiese", "Lusamba", "Kanku", "Mulumba", "Ngoy", "Kasongo", "Mwamba", "Banza", "Mayala", "Nzuzi", "Lokanga", "Bokele", "Ekofo", "Lumbala", "Mavungu", "Kiala", "Tshimanga", "Mbala", "Kitenge", "Mondonga", "Bolamba", "Masudi", "Bahati", "Kambale", "Muhindo", "Kahindo", "Mbuyi", "Ndaya"]
+const SUP_NOMS: Record<string, string> = { "u-sup1": "Patrick Nsimba Makiese", "u-sup2": "Grâce Mwamba Kitenge" }
 const ETUDES = ["Graduat (Bac+3)", "Licence (Bac+5)", "Diplôme d’État", "Graduat (Bac+3)", "Licence (Bac+5)"]
 
-type CDef = Omit<Campagne, "debut" | "fin"> & { d0: number; d1: number; zones: string[]; agents: number; avancement: number; lotEnCours?: LotStatut; communes: string[] }
+type CDef = Omit<Campagne, "debut" | "fin"> & { d0: number; d1: number; zones: string[]; agents: number; avancement: number; /** Statuts des derniers lots, du plus récent au plus ancien (les autres sont décaissés). */ lotsEnCours?: LotStatut[]; communes: string[] }
 
 const CAMPAGNES: CDef[] = [
-  { id: "c-kin01", code: "ADR-KIN-01", nom: "Gombe", niveau: "Commune", province: "Kinshasa", entite: "Commune de la Gombe", statut: "en_cours", d0: -36, d1: 27, objectifMenages: 18400, budgetUSD: 96000, superviseurId: "u-sup1", couleur: "#1d4ed8", agents: 28, avancement: 0.72, lotEnCours: "soumis",
+  { id: "c-kin01", code: "ADR-KIN-01", nom: "Gombe", niveau: "Commune", province: "Kinshasa", entite: "Commune de la Gombe", commune: "Gombe", statut: "en_cours", d0: -36, d1: 27, objectifMenages: 18400, budgetUSD: 96000, superviseurId: "u-sup1", couleur: "#1d4ed8", agents: 28, avancement: 0.72, lotsEnCours: ["soumis"],
     zones: ["Batetela", "Croix-Rouge", "Golf", "Haut-Commandement", "Lemera", "Révolution", "Clinique", "Commerce", "Fleuve", "Gare"], communes: ["Gombe", "Lingwala", "Barumbu"] },
-  { id: "c-kin02", code: "ADR-KIN-02", nom: "Limete", niveau: "Commune", province: "Kinshasa", entite: "Commune de Limete", statut: "en_cours", d0: -22, d1: 40, objectifMenages: 31500, budgetUSD: 148000, superviseurId: "u-sup2", couleur: "#0891b2", agents: 36, avancement: 0.46, lotEnCours: "valide_dga",
+  { id: "c-kin02", code: "ADR-KIN-02", nom: "Limete", niveau: "Commune", province: "Kinshasa", entite: "Commune de Limete", commune: "Limete", statut: "en_cours", d0: -22, d1: 40, objectifMenages: 31500, budgetUSD: 148000, superviseurId: "u-sup2", couleur: "#0891b2", agents: 36, avancement: 0.46, lotsEnCours: ["brouillon", "valide_dga", "approuve_dg"],
     zones: ["Industriel", "Résidentiel", "Mososo", "Funa", "Kingabwa", "Mombele", "Masiala", "Agricole", "Kingabwa-Village", "Salongo", "Mateba", "Ndanu"], communes: ["Limete", "Lemba", "Matete", "Ngaba"] },
-  { id: "c-kin03", code: "ADR-KIN-03", nom: "Ngaliema", niveau: "Commune", province: "Kinshasa", entite: "Commune de Ngaliema", statut: "en_cours", d0: -10, d1: 62, objectifMenages: 42000, budgetUSD: 186000, superviseurId: "u-sup2", couleur: "#7c3aed", agents: 40, avancement: 0.16, lotEnCours: "brouillon",
+  { id: "c-kin03", code: "ADR-KIN-03", nom: "Ngaliema", niveau: "Commune", province: "Kinshasa", entite: "Commune de Ngaliema", commune: "Ngaliema", statut: "en_cours", d0: -10, d1: 62, objectifMenages: 42000, budgetUSD: 186000, superviseurId: "u-sup2", couleur: "#7c3aed", agents: 40, avancement: 0.16, lotsEnCours: ["rejete"],
     zones: ["Binza Pigeon", "Ma Campagne", "Kinsuka", "Mont-Fleury", "Joli Parc", "Djelo Binza", "Lukunga", "Musey", "Basoko", "Anciens Combattants", "Kimpe", "Lonzo"], communes: ["Ngaliema", "Mont-Ngafula", "Kintambo"] },
-  { id: "c-kin00", code: "ADR-KIN-00", nom: "Kasa-Vubu (pilote)", niveau: "Commune", province: "Kinshasa", entite: "Commune de Kasa-Vubu", statut: "cloturee", d0: -76, d1: -40, objectifMenages: 9800, budgetUSD: 52000, superviseurId: "u-sup1", couleur: "#059669", agents: 22, avancement: 1,
+  { id: "c-kin00", code: "ADR-KIN-00", nom: "Kasa-Vubu (pilote)", niveau: "Commune", province: "Kinshasa", entite: "Commune de Kasa-Vubu", commune: "Kasa-Vubu", statut: "cloturee", d0: -76, d1: -40, objectifMenages: 9800, budgetUSD: 52000, superviseurId: "u-sup1", couleur: "#059669", agents: 22, avancement: 1,
     zones: ["ONL", "Assossa", "Lodja", "Katanga", "Salongo", "Anc. Kasa-Vubu", "Kauka", "Lubumbashi"], communes: ["Kasa-Vubu", "Kalamu", "Bandalungwa"] },
   { id: "c-kc01", code: "ADR-KC-01", nom: "Matadi", niveau: "Ville", province: "Kongo-Central", entite: "Ville de Matadi", statut: "planifiee", d0: 19, d1: 82, objectifMenages: 27000, budgetUSD: 128000, superviseurId: "s-kc", couleur: "#ea580c", agents: 30, avancement: 0,
     zones: ["Mvuzi", "Nzanza", "Matadi-Centre", "Ville Haute", "Soyo", "Mbenza", "Kinkanda", "Belvédère", "Damar"], communes: ["Matadi", "Mvuzi", "Nzanza"] },
@@ -38,7 +39,11 @@ const CAMPAGNES: CDef[] = [
     zones: ["Himbi", "Katindo", "Mabanga", "Kyeshero", "Virunga", "Murara", "Mikeno", "Lac Vert", "Ndosho"], communes: ["Goma", "Karisimbi"] },
 ]
 
-const MOTIFS_ECHEC = ["Numéro non enregistré chez l’opérateur", "Portefeuille mobile plafonné", "Nom du titulaire non concordant", "Délai opérateur dépassé"]
+const MOTIFS_ECHEC: Record<Canal, string[]> = {
+  mobile_money: ["Numéro non enregistré chez l’opérateur", "Portefeuille mobile plafonné", "Nom du titulaire non concordant", "Délai opérateur dépassé"],
+  banque: ["Compte bancaire clôturé ou RIB erroné", "Nom du bénéficiaire non concordant", "Virement retourné par la banque"],
+  especes: ["Agent absent lors de la remise en caisse", "Pièce d’identité non présentée"],
+}
 
 export function createSeed(now = Date.now()) {
   const r = rng(243)
@@ -60,10 +65,18 @@ export function createSeed(now = Date.now()) {
   const paiements: Paiement[] = []
   const activites: Activite[] = []
   const evenements: Evenement[] = []
+  const affectations: Affectation[] = []
+  const formulaires: Formulaire[] = []
   let agentN = 0
+  const piece = (): { pieceType: PieceType; pieceNumero: string } => {
+    const u = r()
+    const pieceType: PieceType = u < 0.78 ? "Carte d’électeur" : u < 0.9 ? "Passeport" : u < 0.97 ? "Permis de conduire" : "Carte de service"
+    return { pieceType, pieceNumero: pieceType === "Passeport" ? `OP${Math.floor(between(1000000, 9999999))}` : `${Math.floor(between(10000000, 99999999))}${Math.floor(between(1000, 9999))}` }
+  }
+  const nin = () => (r() < 0.3 ? `NIN-${Math.floor(between(100000000, 999999999))}` : undefined)
 
   for (const def of CAMPAGNES) {
-    const { d0, d1, zones: zoneNames, agents: nAgents, avancement, lotEnCours, communes, ...base } = def
+    const { d0, d1, zones: zoneNames, agents: nAgents, avancement, lotsEnCours, communes, ...base } = def
     const debut = addDays(today, d0)
     const fin = addDays(today, d1)
     campagnes.push({ ...base, debut: debut.toISOString(), fin: fin.toISOString() })
@@ -81,6 +94,7 @@ export function createSeed(now = Date.now()) {
     const nz = zoneNames.length
     const cols = Math.ceil(Math.sqrt(nz * 1.6))
     const per = Math.round(def.objectifMenages / nz)
+    const z0 = zones.length
     zoneNames.forEach((nom, i) => {
       const objectif = Math.round(per * between(0.75, 1.25))
       let statut: ZoneStatut = "preparation"
@@ -103,10 +117,21 @@ export function createSeed(now = Date.now()) {
         menagesRecenses: menages,
         adressesAttribuees: Math.round(menages * between(0.9, 0.97)),
         groupeId: gIds[i % gIds.length],
+        budgetUSD: 0,
+        commune: def.commune,
         gx: i % cols,
         gy: Math.floor(i / cols),
         majLe: statut === "preparation" ? at(Math.min(-1, d0)) : at(-Math.floor(r() * 4), 8 + Math.floor(r() * 9)),
       })
+    })
+
+    // Budget alloué par quartier (au prorata de l’objectif ; frais mobile money inclus) — la commune consolide.
+    const cz = zones.slice(z0)
+    const objTot = cz.reduce((a, z) => a + z.objectifMenages, 0) || 1
+    let reste = def.budgetUSD
+    cz.forEach((z, i) => {
+      z.budgetUSD = i === cz.length - 1 ? reste : Math.round((def.budgetUSD * z.objectifMenages) / objTot / 100) * 100
+      reste -= z.budgetUSD
     })
 
     // Agents
@@ -123,23 +148,43 @@ export function createSeed(now = Date.now()) {
       const sexe = r() < 0.46 ? "F" : "M"
       const op: Operateur = r() < 0.42 ? "M-Pesa" : r() < 0.6 ? "Orange Money" : r() < 0.85 ? "Airtel Money" : "Afrimoney"
       const prefix = pick(OPERATEURS.find((o) => o.id === op)!.prefixes)
+      // Mode de règlement : l’encadrement est surtout bancarisé ; une partie des recenseurs est payée en caisse.
+      const u = r()
+      const canal: Canal =
+        fonction === "superviseur_zone" || fonction === "cartographe" ? (u < 0.7 ? "banque" : "mobile_money")
+        : fonction === "chef_equipe" ? (u < 0.35 ? "banque" : u < 0.9 ? "mobile_money" : "especes")
+        : u < 0.08 ? "banque" : u < 0.8 ? "mobile_money" : "especes"
       const groupeId = fonction === "superviseur_zone" || fonction === "cartographe" ? gIds[i % gIds.length] : gIds[i % gIds.length]
       const id = `AG-${String(agentN).padStart(4, "0")}`
       const cat = CATEGORIES.find((c) => c.fonction === fonction)!
+      const gz = cz.filter((z) => z.groupeId === groupeId)
+      const zoneId = (gz.length ? gz[i % gz.length] : cz[i % cz.length]).id
+      const telephone = `+243 ${prefix} ${Math.floor(between(100, 999))} ${String(Math.floor(between(0, 9999))).padStart(4, "0")}`
       agents.push({
         id,
-        matricule: `ONIP-${def.code.slice(4, 6)}-${String(agentN).padStart(5, "0")}`,
+        matricule: `ONIP-${String(agentN).padStart(6, "0")}`,
+        identifiant: `RCT-2026-${String(10000 + agentN * 7).padStart(5, "0")}`,
+        mobileMoney: canal === "mobile_money" ? telephone : undefined,
+        ...piece(),
+        nin: nin(),
+        source: "import",
+        importLe: addDays(debut, -Math.floor(between(25, 35))).toISOString(),
+        zoneId,
         nom: pick(NOMS),
         postnom: pick(NOMS),
         prenom: sexe === "F" ? pick(PRENOMS_F) : pick(PRENOMS_M),
         sexe,
-        telephone: `+243 ${prefix} ${Math.floor(between(100, 999))} ${String(Math.floor(between(0, 9999))).padStart(4, "0")}`,
+        telephone,
         operateur: op,
+        canal,
+        banque: canal === "banque" ? pick(BANQUES) : undefined,
+        compte: canal === "banque" ? `•••• ${String(Math.floor(between(1000, 9999)))}` : undefined,
+        caisse: canal === "especes" ? `Caisse de campagne ${def.code}` : undefined,
         fonction,
         categorieId: cat.id,
         campagneId: def.id,
         groupeId,
-        statut: def.statut === "cloturee" ? "sorti" : r() < 0.03 ? "suspendu" : "actif",
+        statut: def.statut === "cloturee" ? "actif" : r() < 0.03 ? "suspendu" : "actif",
         recruteLe: addDays(debut, -Math.floor(between(6, 20))).toISOString(),
         tablette: `TAB-${def.code.slice(4)}-${String(i + 1).padStart(3, "0")}`,
         fiches: 0,
@@ -178,10 +223,13 @@ export function createSeed(now = Date.now()) {
       const weeks: Date[] = []
       for (let w = startOfWeek(debut); w.getTime() < thisWeek && w <= end; w = startOfWeek(addDays(w, 8))) weeks.push(w)
       weeks.forEach((w, wi) => {
-        const last = wi === weeks.length - 1
-        const statut: LotStatut = def.statut === "en_cours" && last ? lotEnCours ?? "brouillon" : "decaisse"
+        const fromEnd = weeks.length - 1 - wi
+        const pend = def.statut === "en_cours" ? lotsEnCours ?? ["brouillon"] : []
+        const statut: LotStatut = fromEnd < pend.length ? pend[fromEnd] : "decaisse"
         const lotId = `LOT-${def.code.slice(4)}-${isoWeek(w)}`
         const created = addDays(w, 7)
+        const cgIds = gIds
+        const attestees = cz.filter((z) => z.statut !== "preparation").map((z) => z.id)
         lots.push({
           id: lotId,
           campagneId: def.id,
@@ -190,9 +238,21 @@ export function createSeed(now = Date.now()) {
           statut,
           creeLe: created.toISOString(),
           soumisLe: statut !== "brouillon" ? addDays(created, 0.3).toISOString() : undefined,
-          valideLe: ["valide_dga", "approuve_dg", "decaisse"].includes(statut) ? addDays(created, 0.9).toISOString() : undefined,
-          approuveLe: statut === "decaisse" ? addDays(created, 1.4).toISOString() : undefined,
+          valideLe: ["valide_dga", "approuve_dg", "decaisse"].includes(statut) ? addDays(created, 0.7).toISOString() : undefined,
+          approuveLe: ["approuve_dg", "decaisse"].includes(statut) ? addDays(created, 1.1).toISOString() : undefined,
           decaisseLe: statut === "decaisse" ? addDays(created, 1.6).toISOString() : undefined,
+          presences: statut === "brouillon" ? cgIds.slice(1) : cgIds,
+          attestation: statut === "brouillon" ? undefined : {
+            le: addDays(created, 0.3).toISOString(),
+            par: def.superviseurId,
+            zoneIds: attestees,
+            fiches: cgIds.map((g, k) => `presences-${lotId}-equipe-${String.fromCharCode(65 + k)}.pdf`),
+          },
+          historique: statut === "rejete" ? [
+            { at: addDays(created, 0.3).toISOString(), role: "superviseur", auteur: SUP_NOMS[def.superviseurId] ?? def.superviseurId, texte: "Fin des travaux attestée ; fiches de présence jointes." },
+            { at: addDays(created, 0.8).toISOString(), role: "dga", auteur: "M. Somanza", texte: "Jours prestés de l’équipe B incohérents avec la fiche de présence du mercredi : corriger et joindre la fiche signée." },
+          ] : undefined,
+          motifRejet: statut === "rejete" ? "Jours prestés de l’équipe B incohérents avec la fiche de présence du mercredi : corriger et joindre la fiche signée." : undefined,
         })
         const firstWeek = wi === 0
         campAgents.forEach((ag) => {
@@ -207,6 +267,9 @@ export function createSeed(now = Date.now()) {
           const forfait = jours >= 3 ? 10 : 0
           const retenue = r() < 0.05 ? 5 : 0
           const net = Math.round((base + prime + forfait - retenue) * 100) / 100
+          // Historique : la première semaine, les agents dont le portefeuille n’était pas encore vérifié ont été payés en espèces.
+          const cashFirst = firstWeek && ag.canal === "mobile_money" && r() < 0.4
+          const canal: Canal = cashFirst ? "especes" : ag.canal
           const paid = statut === "decaisse"
           const fail = paid && r() < 0.035
           // Les échecs anciens ont été relancés avec succès, sauf sur les deux dernières semaines.
@@ -216,6 +279,7 @@ export function createSeed(now = Date.now()) {
             lotId,
             agentId: ag.id,
             campagneId: def.id,
+            zoneId: ag.zoneId,
             semaine: `S${isoWeek(w)}`,
             jours,
             fiches,
@@ -224,19 +288,27 @@ export function createSeed(now = Date.now()) {
             forfait,
             retenue,
             net,
-            operateur: ag.operateur,
+            canal,
+            operateur: canal === "mobile_money" ? ag.operateur : undefined,
+            banque: canal === "banque" ? ag.banque : undefined,
+            compte: canal === "banque" ? ag.compte : undefined,
+            caisse: canal === "especes" ? ag.caisse ?? `Caisse de campagne ${def.code}` : undefined,
             statut: paid ? (stillFailed ? "echec" : "paye") : "en_attente",
-            reference: paid && !stillFailed ? `${ag.operateur.slice(0, 2).toUpperCase()}${Math.floor(between(10000000, 99999999))}` : undefined,
-            payeLe: paid && !stillFailed ? addDays(created, 1.6 + r() * 0.2).toISOString() : undefined,
-            motifEchec: stillFailed ? pick(MOTIFS_ECHEC) : undefined,
+            reference: !paid || stillFailed ? undefined
+              : canal === "banque" ? `VIR${Math.floor(between(100000000, 999999999))}`
+              : canal === "especes" ? `BRD-${Math.floor(between(100000, 999999))}`
+              : `${ag.operateur.slice(0, 2).toUpperCase()}${Math.floor(between(10000000, 99999999))}`,
+            payeLe: paid && !stillFailed ? addDays(created, 1.6 + r() * (canal === "banque" ? 1 : 0.2)).toISOString() : undefined,
+            motifEchec: stillFailed ? pick(MOTIFS_ECHEC[canal]) : undefined,
           })
           ag.fiches += fiches
           ag.joursPrestes += jours
         })
         if (statut === "decaisse") {
           const total = paiements.filter((p) => p.lotId === lotId).reduce((a, p) => a + p.net, 0)
-          evenements.push({ id: `ev-${lotId}-d`, at: addDays(created, 1.6).toISOString(), acteurId: "u-dg", role: "dg", action: `Lot ${lotId} approuvé et décaissé (${Math.round(total).toLocaleString("fr-FR")} $US)`, cible: lotId, lien: "/paie", pour: ["dga", "superviseur"], lu: true })
-          evenements.push({ id: `ev-${lotId}-v`, at: addDays(created, 0.9).toISOString(), acteurId: "u-dga", role: "dga", action: `Lot ${lotId} validé`, cible: lotId, lien: "/paie", pour: ["dg"], lu: true })
+          evenements.push({ id: `ev-${lotId}-d`, at: addDays(created, 1.6).toISOString(), acteurId: "u-dgaf", role: "dgaf", action: `Paiements du lot ${lotId} confirmés (${Math.round(total).toLocaleString("fr-FR")} $US payés hors plateforme)`, cible: lotId, lien: "/paie", pour: ["dg", "dga", "superviseur"], lu: true })
+          evenements.push({ id: `ev-${lotId}-a`, at: addDays(created, 1.1).toISOString(), acteurId: "u-dg", role: "dg", action: `Lot ${lotId} : montants approuvés par le DG — paiement à exécuter`, cible: lotId, lien: "/paie", pour: ["dgaf", "dga", "superviseur"], lu: true })
+          evenements.push({ id: `ev-${lotId}-v`, at: addDays(created, 0.7).toISOString(), acteurId: "u-dga", role: "dga", action: `Lot ${lotId} validé par le DGA`, cible: lotId, lien: "/paie", pour: ["dg"], lu: true })
         }
       })
       // Semaine en cours (non encore payée) : on ajoute l’activité partielle aux cumuls.
@@ -260,9 +332,11 @@ export function createSeed(now = Date.now()) {
   })
   lots.filter((l) => l.statut !== "decaisse").forEach((l) => {
     const c = campagnes.find((x) => x.id === l.campagneId)!
-    if (l.statut === "soumis") evenements.push({ id: `ev-${l.id}-s`, at: at(-1, 17), acteurId: c.superviseurId, role: "superviseur", action: `Lot ${l.id} attesté et soumis pour validation`, cible: l.id, lien: "/paie", pour: ["dga"], lu: false })
-    if (l.statut === "valide_dga") evenements.push({ id: `ev-${l.id}-v`, at: at(0, 8), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} validé — en attente d’approbation DG`, cible: l.id, lien: "/paie", pour: ["dg", "superviseur"], lu: false })
-    if (l.statut === "brouillon") evenements.push({ id: `ev-${l.id}-b`, at: at(0, 7), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} généré — présences à attester`, cible: l.id, lien: "/paie", pour: ["superviseur"], lu: false })
+    if (l.statut === "soumis") evenements.push({ id: `ev-${l.id}-s`, at: at(-1, 17), acteurId: c.superviseurId, role: "superviseur", action: `Lot ${l.id} : fin des travaux attestée, fiches de présence jointes — soumis au DGA`, cible: l.id, lien: "/paie", pour: ["dga"], lu: false })
+    if (l.statut === "valide_dga") evenements.push({ id: `ev-${l.id}-v`, at: at(0, 8), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} validé par le DGA — montants à approuver par le DG`, cible: l.id, lien: "/paie", pour: ["dg", "superviseur"], lu: false })
+    if (l.statut === "approuve_dg") evenements.push({ id: `ev-${l.id}-a`, at: at(-1, 15), acteurId: "u-dg", role: "dg", action: `Lot ${l.id} : montants approuvés par le DG — paiement à exécuter puis confirmer`, cible: l.id, lien: "/paie", pour: ["dgaf", "dga", "superviseur"], lu: false })
+    if (l.statut === "rejete") evenements.push({ id: `ev-${l.id}-r`, at: at(-1, 12), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} renvoyé au superviseur : ${l.motifRejet}`, cible: l.id, lien: "/paie", pour: ["superviseur"], lu: false })
+    if (l.statut === "brouillon") evenements.push({ id: `ev-${l.id}-b`, at: at(0, 7), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} généré — fin des travaux à attester`, cible: l.id, lien: "/paie", pour: ["superviseur", "chef_equipe"], lu: false })
   })
   evenements.push({ id: "ev-fdsu", at: at(-3, 11), acteurId: "u-dga", role: "dga", action: "Connectivité FDSU activée sur 4 sites de Ngaliema", cible: "FDSU", lien: "/interoperabilite", pour: ["dg", "superviseur"], lu: false })
 
@@ -291,8 +365,82 @@ export function createSeed(now = Date.now()) {
   }
   fix("AG-0029", "Héritier", "Lukusa", "Mpoyi", "M")
 
+  // Profils de démonstration : historique mixte des modes de règlement.
+  const regler = (agentId: string, canal: Canal, extra: Partial<Paiement>, only?: "premier") => {
+    const ps = paiements.filter((p) => p.agentId === agentId).sort((x, y) => Number(x.semaine.slice(1)) - Number(y.semaine.slice(1)))
+    for (const p of only ? ps.slice(0, 1) : ps) {
+      Object.assign(p, { canal, operateur: undefined, banque: undefined, compte: undefined, caisse: undefined, ...extra })
+      if (p.reference) p.reference = canal === "especes" ? `BRD-${Math.floor(between(100000, 999999))}` : canal === "banque" ? `VIR${Math.floor(between(100000000, 999999999))}` : p.reference
+    }
+  }
+  const ag2 = agents.find((a) => a.id === "AG-0029")!
+  Object.assign(ag2, { canal: "banque", banque: "Rawbank", compte: "•••• 4821", caisse: undefined })
+  regler("AG-0029", "banque", { banque: "Rawbank", compte: "•••• 4821" })
+  regler("AG-0029", "especes", { caisse: "Caisse de campagne ADR-KIN-02" }, "premier")
+  regler("AG-0001", "especes", { caisse: "Caisse de campagne ADR-KIN-01" }, "premier")
+
+  // Affectations : une par agent mobilisé, dérivée de sa campagne, de son équipe et de son quartier.
+  agents.forEach((a, k) => {
+    const c = campagnes.find((x) => x.id === a.campagneId)!
+    const statut = c.statut === "cloturee" ? "cloturee" : a.statut === "suspendu" ? "suspendue" : "active"
+    affectations.push({
+      id: `AFF-${String(k + 1).padStart(5, "0")}`, agentId: a.id, campagneId: a.campagneId, zoneId: a.zoneId!, groupeId: a.groupeId, fonction: a.fonction, categorieId: a.categorieId,
+      debut: c.debut, fin: c.fin, statut, closLe: statut === "cloturee" ? c.fin : statut === "suspendue" ? at(-3) : undefined,
+      motif: statut === "suspendue" ? "Absences répétées — suspension avant réaffectation" : undefined,
+    })
+  })
+
+  // Vivier du registre : agents importés depuis le recrutement, pas encore affectés (dont des homonymes).
+  const vivier: [string, string, string, "M" | "F"][] = [
+    ["Merveille", "Kabongo", "Tshibanda", "F"], // homonyme d’un agent déjà affecté
+    ["Glody", "Mukendi", "Ilunga", "M"],
+    ["Glody", "Mukendi", "Ilunga", "M"], // deux homonymes dans le même fichier
+  ]
+  for (let k = 0; k < 34; k++) {
+    const sexe = r() < 0.48 ? "F" : "M"
+    vivier.push([sexe === "F" ? pick(PRENOMS_F) : pick(PRENOMS_M), pick(NOMS), pick(NOMS), sexe])
+  }
+  const n0 = agentN
+  vivier.forEach(([prenom, nom, postnom, sexe], k) => {
+    agentN++
+    const op: Operateur = r() < 0.45 ? "M-Pesa" : r() < 0.65 ? "Orange Money" : "Airtel Money"
+    const telephone = `+243 ${pick(OPERATEURS.find((o) => o.id === op)!.prefixes)} ${Math.floor(between(100, 999))} ${String(Math.floor(between(0, 9999))).padStart(4, "0")}`
+    const fonction: Fonction = k % 9 === 4 ? "chef_equipe" : k % 15 === 7 ? "cartographe" : "recenseur"
+    agents.push({
+      id: `AG-${String(agentN).padStart(4, "0")}`, matricule: `ONIP-${String(agentN).padStart(6, "0")}`, identifiant: `RCT-2026-${String(20000 + (agentN - n0) * 11).padStart(5, "0")}`,
+      nom, postnom, prenom, sexe, telephone, mobileMoney: telephone, operateur: op, canal: "mobile_money", ...piece(), nin: nin(), source: "import", importLe: at(-6),
+      fonction, categorieId: CATEGORIES.find((c) => c.fonction === fonction)!.id, campagneId: "", groupeId: "", statut: "actif", recruteLe: at(-8), tablette: "—",
+      fiches: 0, joursPrestes: 0, derniereSync: at(-6), niveauEtude: pick(ETUDES), commune: pick(["Kalamu", "Lemba", "Bandalungwa", "Masina", "Matete", "Ngaba", "Selembao"]),
+    })
+  })
+
+  // Formulaires papier scannés (équipe du chef d’équipe de démonstration).
+  const chefAg = agents.find((a) => a.id === "AG-0029")!
+  const equipe = agents.filter((a) => a.groupeId === chefAg.groupeId && a.fonction === "recenseur").slice(0, 5)
+  const zEq = zones.filter((z) => z.groupeId === chefAg.groupeId)
+  const AVENUES = ["Av. Kasa-Vubu", "Av. de l’Université", "Av. Kianza", "Av. Mbuji-Mayi", "Av. Bongolo", "Av. des Poids Lourds", "Av. Lumbu", "Av. Nzolana"]
+  const LOGEMENTS = ["Maison individuelle", "Parcelle partagée", "Appartement", "Habitat précaire"]
+  for (let k = 0; k < 9 && equipe.length; k++) {
+    const ag = equipe[k % equipe.length]
+    const statut = k < 5 ? "a_valider" : k < 8 ? "valide" : "rejete"
+    const conf = (): number => Math.round((r() < 0.18 ? between(0.45, 0.79) : between(0.82, 0.99)) * 100) / 100
+    const champs: Record<FormulaireChamp, string> = {
+      chefMenage: `${pick(NOMS)} ${pick(NOMS)} ${pick([...PRENOMS_F, ...PRENOMS_M])}`, sexeChef: r() < 0.4 ? "F" : "M", avenue: pick(AVENUES), numero: String(Math.floor(between(1, 240))),
+      tailleMenage: String(Math.floor(between(2, 11))), telephone: `+243 ${pick(["81", "84", "97", "99"])} ${Math.floor(between(100, 999))} ${Math.floor(between(1000, 9999))}`,
+      typeLogement: pick(LOGEMENTS), dateCollecte: new Date(now - (3 + k * 5) * 3600_000).toISOString().slice(0, 10),
+    }
+    const confiance = Object.fromEntries(Object.keys(champs).map((c) => [c, conf()])) as Record<FormulaireChamp, number>
+    formulaires.push({
+      id: `FP-${String(k + 1).padStart(4, "0")}`, agentId: ag.id, campagneId: chefAg.campagneId, zoneId: zEq[k % Math.max(1, zEq.length)]?.id ?? "", groupeId: chefAg.groupeId,
+      // Scans échelonnés dans le passé (jamais postérieurs à l’heure courante).
+      scanneLe: new Date(now - (2 + k * 5) * 3600_000).toISOString(), scannePar: ag.id, champs, confiance, statut,
+      traiteLe: statut !== "a_valider" ? new Date(now - (1 + k * 5) * 3600_000).toISOString() : undefined, traitePar: statut !== "a_valider" ? "AG-0029" : undefined,
+      note: statut === "rejete" ? "Taille du ménage illisible : reprendre le formulaire auprès du ménage." : undefined,
+    })
+  }
+
   evenements.sort((a, b) => b.at.localeCompare(a.at))
-  return { campagnes, zones, groupes, agents, lots, paiements, activites, evenements, categories: CATEGORIES.map((c) => ({ ...c })) }
+  return { campagnes, zones, groupes, agents, affectations, formulaires, lots, paiements, activites, evenements, categories: CATEGORIES.map((c) => ({ ...c })) }
 }
 
 export type Seed = ReturnType<typeof createSeed>

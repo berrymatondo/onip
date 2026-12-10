@@ -1,4 +1,5 @@
 import type { Zone } from "./types"
+import { communeRef } from "./kinshasa"
 
 export type LatLng = [number, number]
 
@@ -80,7 +81,7 @@ const QUARTIERS: Record<string, Record<string, LatLng>> = {
 export function zoneLatLng(z: Zone): LatLng {
   const known = QUARTIERS[z.campagneId]?.[z.nom]
   if (known) return known
-  const [lat, lng] = CENTRES[z.campagneId] ?? KINSHASA
+  const [lat, lng] = CENTRES[z.campagneId] ?? communeRef(z.commune)?.centre ?? KINSHASA
   const step = 0.008
   return [lat - (z.gy - 1) * step, lng + (z.gx - 1.5) * step]
 }

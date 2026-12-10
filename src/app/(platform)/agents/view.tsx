@@ -1,117 +1,25 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
-import { Plus, Search, UserCheck, UserRound, Users, WifiOff, Venus } from "lucide-react"
-import { toast } from "sonner"
-import { useNow, useOnip } from "@/lib/store"
+import { BookUser, Search, UserCheck, UserRound, Users, WifiOff, Venus } from "lucide-react"
+import { useNow } from "@/lib/store"
 import { agentName, can, useScope } from "@/lib/scope"
 import { isStale } from "@/lib/metrics"
-import { AGENT_STATUT, CATEGORIES, FONCTIONS, OPERATEURS } from "@/lib/referentiels"
+import { AGENT_STATUT, CANAUX, canalDetail, FONCTIONS } from "@/lib/referentiels"
 import { fmtDate, fromNow, num, pct } from "@/lib/format"
-import type { AgentStatut, Fonction, Operateur } from "@/lib/types"
+import type { AgentStatut, Fonction } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { AgentBadge, Empty, ExportMenu, Kpi, PageHeader, Panel } from "@/components/platform/bits"
-
-function NewAgent() {
-  const { campagnes, groupes } = useScope()
-  const ajouter = useOnip((s) => s.ajouterAgent)
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const ouvertes = campagnes.filter((c) => c.statut !== "cloturee")
-  const [f, setF] = useState({
-    prenom: "", nom: "", postnom: "", sexe: "F" as "M" | "F", telephone: "+243 ", operateur: "M-Pesa" as Operateur, fonction: "recenseur" as Fonction,
-    campagneId: ouvertes[0]?.id ?? "", groupeId: "", niveauEtude: "Graduat (Bac+3)", commune: "",
-  })
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }))
-  const gs = groupes.filter((g) => g.campagneId === f.campagneId)
-  const submit = () => {
-    if (!f.prenom || !f.nom || f.telephone.replace(/\D/g, "").length < 12) {
-      toast.error("Prénom, nom et numéro mobile money (+243 …) sont obligatoires.")
-      return
-    }
-    const id = ajouter({
-      ...f,
-      groupeId: f.groupeId || gs[0]?.id || "",
-      categorieId: CATEGORIES.find((c) => c.fonction === f.fonction)!.id,
-      statut: "actif",
-      recruteLe: new Date().toISOString(),
-      commune: f.commune || campagnes.find((c) => c.id === f.campagneId)?.nom || "",
-    })
-    toast.success("Agent enregistré", { description: `${f.prenom} ${f.nom} · ${FONCTIONS[f.fonction].label}` })
-    setOpen(false)
-    router.push(`/agents/${id}`)
-  }
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="lg" className="rounded-xl bg-brand-navy text-white hover:bg-brand-navy/90 dark:bg-sky-400 dark:text-brand-deep">
-          <Plus /> Nouvel agent
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Enregistrer un agent temporaire</DialogTitle>
-          <DialogDescription>Fiche RH et coordonnées de paiement mobile money.</DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5"><Label>Prénom</Label><Input value={f.prenom} onChange={(e) => set("prenom")(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label>Nom</Label><Input value={f.nom} onChange={(e) => set("nom")(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label>Postnom</Label><Input value={f.postnom} onChange={(e) => set("postnom")(e.target.value)} /></div>
-          <div className="space-y-1.5">
-            <Label>Sexe</Label>
-            <Select value={f.sexe} onValueChange={(v) => set("sexe")(v as "M" | "F")}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="F">Femme</SelectItem><SelectItem value="M">Homme</SelectItem></SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5"><Label>Téléphone</Label><Input value={f.telephone} onChange={(e) => set("telephone")(e.target.value)} /></div>
-          <div className="space-y-1.5">
-            <Label>Opérateur</Label>
-            <Select value={f.operateur} onValueChange={(v) => set("operateur")(v as Operateur)}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{OPERATEURS.map((o) => <SelectItem key={o.id} value={o.id}>{o.id}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Fonction</Label>
-            <Select value={f.fonction} onValueChange={(v) => set("fonction")(v as Fonction)}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(FONCTIONS).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Campagne</Label>
-            <Select value={f.campagneId} onValueChange={(v) => setF((x) => ({ ...x, campagneId: v, groupeId: "" }))}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{ouvertes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nom}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Équipe</Label>
-            <Select value={f.groupeId || gs[0]?.id} onValueChange={(v) => set("groupeId")(v)}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{gs.map((g) => <SelectItem key={g.id} value={g.id}>{g.nom}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
-          <Button onClick={submit}>Enregistrer</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
+import { AgentBadge, CanalTag, Empty, ExportMenu, Kpi, PageHeader, Panel } from "@/components/platform/bits"
 
 export default function View() {
-  const { user, agents, campagnes, groupes } = useScope()
+  const { user, agents: tous, campagnes, groupes } = useScope()
+  // Agents mobilisés : affectation courante dans le périmètre (l’historique reste consultable dans le registre).
+  const agents = useMemo(() => tous.filter((a) => campagnes.some((c) => c.id === a.campagneId) && (user.role !== "chef_equipe" || groupes.some((g) => g.id === a.groupeId))), [tous, campagnes, groupes, user.role])
   const sp = useSearchParams()
   const now = useNow()
   const [q, setQ] = useState("")
@@ -129,7 +37,7 @@ export default function View() {
       .filter((a) => fonction === "all" || a.fonction === fonction)
       .filter((a) => statut === "all" || a.statut === statut)
       .filter((a) => !sync || (enCours.has(a.campagneId) && isStale(a, now)))
-      .filter((a) => !s || `${agentName(a)} ${a.matricule} ${a.telephone}`.toLowerCase().includes(s))
+      .filter((a) => !s || `${agentName(a)} ${a.id} ${a.identifiant} ${a.matricule} ${a.telephone}`.toLowerCase().includes(s))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, camp, fonction, statut, sync, q, now])
 
@@ -142,8 +50,8 @@ export default function View() {
     <>
       <PageHeader
         eyebrow="Ressources humaines"
-        title="Agents & personnel de terrain"
-        description="Fiches des personnes temporaires recrutées pour les opérations d’adressage : affectation, équipement, productivité et coordonnées de paiement."
+        title={user.role === "chef_equipe" ? "Mon équipe" : "Agents en campagne"}
+        description="Agents du registre central actuellement affectés aux campagnes : équipe, équipement, productivité et coordonnées de paiement. Les fiches se créent par import dans le registre, jamais par campagne."
         actions={
           <>
             <ExportMenu
@@ -151,7 +59,8 @@ export default function View() {
               title="Registre des agents"
               rows={list}
               columns={[
-                { key: "matricule", label: "Matricule", value: (a) => a.matricule },
+                { key: "id", label: "Identifiant ONIP", value: (a) => a.id },
+                { key: "identifiant", label: "Identifiant recrutement", value: (a) => a.identifiant },
                 { key: "nom", label: "Nom", value: (a) => a.nom },
                 { key: "postnom", label: "Postnom", value: (a) => a.postnom },
                 { key: "prenom", label: "Prénom", value: (a) => a.prenom },
@@ -161,6 +70,8 @@ export default function View() {
                 { key: "equipe", label: "Équipe", value: (a) => groupes.find((g) => g.id === a.groupeId)?.nom },
                 { key: "telephone", label: "Téléphone", value: (a) => a.telephone },
                 { key: "operateur", label: "Opérateur mobile money", value: (a) => a.operateur },
+                { key: "mode", label: "Mode de règlement", value: (a) => CANAUX[a.canal].label },
+                { key: "moyen", label: "Banque / caisse", value: (a) => (a.canal === "mobile_money" ? "" : canalDetail(a)) },
                 { key: "tablette", label: "Tablette", value: (a) => a.tablette },
                 { key: "statut", label: "Statut", value: (a) => AGENT_STATUT[a.statut].label },
                 { key: "recrute_le", label: "Recruté le", value: (a) => fmtDate(a.recruteLe, "dd/MM/yyyy") },
@@ -168,7 +79,11 @@ export default function View() {
                 { key: "jours", label: "Jours prestés", value: (a) => a.joursPrestes },
               ]}
             />
-            {can(user, "gererAgents") && <NewAgent />}
+            {can(user, "affecterAgents") && (
+              <Button asChild size="lg" className="rounded-xl bg-brand-navy text-white hover:bg-brand-navy/90 dark:bg-sky-400 dark:text-brand-deep">
+                <Link href="/registre"><BookUser /> Affecter depuis le registre</Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -222,7 +137,7 @@ export default function View() {
                   <th className="px-5 pb-2 font-medium">Agent</th>
                   <th className="pb-2 font-medium">Fonction</th>
                   <th className="pb-2 font-medium">Campagne · équipe</th>
-                  <th className="pb-2 font-medium">Mobile money</th>
+                  <th className="pb-2 font-medium">Mode de règlement</th>
                   <th className="pb-2 text-right font-medium">Fiches</th>
                   <th className="pb-2 text-right font-medium">Jours</th>
                   <th className="pb-2 font-medium">Sync tablette</th>
@@ -243,7 +158,7 @@ export default function View() {
                           </span>
                           <span>
                             <span className="block font-medium group-hover:text-brand-azure">{agentName(a)}</span>
-                            <span className="font-mono text-[10px] text-muted-foreground">{a.matricule}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground">{a.id} · {a.identifiant}</span>
                           </span>
                         </Link>
                       </td>
@@ -255,9 +170,8 @@ export default function View() {
                         </span>
                         <span className="text-muted-foreground">{groupes.find((g) => g.id === a.groupeId)?.nom}</span>
                       </td>
-                      <td className="text-xs">
-                        <span className="block">{a.operateur}</span>
-                        <span className="font-mono text-[10px] text-muted-foreground">{a.telephone}</span>
+                      <td>
+                        <CanalTag x={a} sub={<span className="font-mono">{a.telephone}</span>} />
                       </td>
                       <td className="text-right font-mono text-xs">{num(a.fiches)}</td>
                       <td className="text-right font-mono text-xs">{a.joursPrestes}</td>

@@ -1,41 +1,54 @@
 import type {
-  AgentStatut, CampagneStatut, CategoriePaiement, Fonction, LotStatut, Operateur, PaiementStatut, Role, User, ZoneStatut,
+  AffectationStatut, AgentStatut, CampagneStatut, FormulaireChamp, FormulaireStatut, Canal, CategoriePaiement, Fonction, LotStatut, Operateur, PaiementStatut, Role, User, ZoneStatut,
 } from "./types"
 
 export const ROLES: Record<Role, { label: string; short: string; description: string; perimetre: string }> = {
   dg: {
     label: "Directeur Général",
     short: "DG",
-    description: "Vue stratégique nationale, arbitrages et approbation finale des lots de paie avant décaissement.",
+    description: "Vue stratégique nationale ; reçoit les lots validés par le DGA et approuve les montants à payer. Ne crée pas de campagne.",
     perimetre: "National · toutes campagnes",
   },
   dga: {
     label: "Directeur Général Adjoint",
     short: "DGA",
-    description: "Pilotage opérationnel des campagnes, validation des lots de paie, ressources humaines et barèmes.",
+    description: "Crée et pilote les campagnes, tient le registre central des agents (import, affectations) et valide les lots de paie ou les renvoie au superviseur avec une note motivée.",
+    perimetre: "National · toutes campagnes",
+  },
+  dgaf: {
+    label: "DGA chargée des Finances",
+    short: "DGA Finances",
+    description: "Alloue les budgets par quartier, tient les barèmes, suit la consommation budgétaire et confirme les paiements exécutés hors plateforme par les personnes habilitées.",
     perimetre: "National · toutes campagnes",
   },
   superviseur: {
     label: "Superviseur de campagne",
     short: "Superviseur",
-    description: "Encadre les équipes terrain, met à jour l’avancement des zones et atteste les présences pour la paie.",
+    description: "Encadre les équipes, affecte les agents du registre, atteste la fin des travaux dans les zones et soumet les lots avec les fiches de présence.",
     perimetre: "Campagnes assignées",
+  },
+  chef_equipe: {
+    label: "Chef d’équipe",
+    short: "Chef d’équipe",
+    description: "Encadre une équipe d’agents de terrain, met à jour l’avancement de ses zones, valide les formulaires papier digitalisés et transmet les fiches de présence au superviseur.",
+    perimetre: "Son équipe",
   },
   agent: {
     label: "Agent terrain",
     short: "Agent",
-    description: "Consulte ses zones, son activité d’adressage et l’historique de ses paiements mobile money.",
+    description: "Consulte ses zones, scanne ses formulaires papier, suit son activité et l’historique de ses paiements.",
     perimetre: "Espace personnel",
   },
 }
 
 export const USERS: User[] = [
-  { id: "u-dg", nom: "Jean-Pierre Lokwa Mbala", initiales: "JL", role: "dg", titre: "Directeur Général" },
-  { id: "u-dga", nom: "Christine Ngalula Kabeya", initiales: "CN", role: "dga", titre: "Directrice Générale Adjointe" },
+  { id: "u-dg", nom: "Marcellin Basengezi Mukolo", initiales: "MB", role: "dg", titre: "Directeur Général" },
+  { id: "u-dga", nom: "M. Somanza", initiales: "MS", role: "dga", titre: "Directeur Général Adjoint" },
+  { id: "u-dgaf", nom: "Christine Ngalula Kabeya", initiales: "CN", role: "dgaf", titre: "DGA chargée des Finances" },
   { id: "u-sup1", nom: "Patrick Nsimba Makiese", initiales: "PN", role: "superviseur", titre: "Superviseur · Kinshasa Lukunga", campagneIds: ["c-kin01", "c-kin00"] },
   { id: "u-sup2", nom: "Grâce Mwamba Kitenge", initiales: "GM", role: "superviseur", titre: "Superviseure · Kinshasa Funa & Lukunga", campagneIds: ["c-kin02", "c-kin03"] },
+  { id: "u-ag2", nom: "Héritier Lukusa Mpoyi", initiales: "HL", role: "chef_equipe", titre: "Chef d’équipe · Limete", agentId: "AG-0029" },
   { id: "u-ag1", nom: "Merveille Kabongo Tshibanda", initiales: "MK", role: "agent", titre: "Agent recenseur · Gombe", agentId: "AG-0001" },
-  { id: "u-ag2", nom: "Héritier Lukusa Mpoyi", initiales: "HL", role: "agent", titre: "Chef d’équipe · Limete", agentId: "AG-0029" },
 ]
 
 /** Superviseurs n’ayant pas de compte de démonstration. */
@@ -65,18 +78,47 @@ export const LOT_STATUT: Record<LotStatut, { label: string; tone: string; etape:
   brouillon: { label: "À attester", tone: "bg-slate-500/10 text-slate-700 dark:text-slate-300", etape: 0, attente: "superviseur" },
   soumis: { label: "À valider (DGA)", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300", etape: 1, attente: "dga" },
   valide_dga: { label: "À approuver (DG)", tone: "bg-orange-500/12 text-orange-800 dark:text-orange-300", etape: 2, attente: "dg" },
-  approuve_dg: { label: "Décaissement…", tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300", etape: 3 },
-  decaisse: { label: "Décaissé", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", etape: 4 },
-  rejete: { label: "Rejeté", tone: "bg-red-500/12 text-red-700 dark:text-red-300", etape: 0, attente: "superviseur" },
+  approuve_dg: { label: "À payer (hors plateforme)", tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300", etape: 3, attente: "dgaf" },
+  decaisse: { label: "Paiement confirmé", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", etape: 4 },
+  rejete: { label: "Renvoyé pour correction", tone: "bg-red-500/12 text-red-700 dark:text-red-300", etape: 0, attente: "superviseur" },
 }
 
 export const LOT_ETAPES = [
   { label: "Attestation", hint: "Superviseur" },
   { label: "Validation", hint: "DGA" },
   { label: "Approbation", hint: "DG" },
-  { label: "Envoi", hint: "Mobile money" },
-  { label: "Payé", hint: "Confirmé" },
+  { label: "Paiement", hint: "Hors plateforme" },
+  { label: "Confirmé", hint: "Journal" },
 ]
+
+export const AFFECTATION_STATUT: Record<AffectationStatut, { label: string; tone: string }> = {
+  active: { label: "Active", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  suspendue: { label: "Suspendue", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300" },
+  cloturee: { label: "Clôturée", tone: "bg-slate-500/10 text-slate-600 dark:text-slate-300" },
+}
+
+export const FORMULAIRE_STATUT: Record<FormulaireStatut, { label: string; tone: string }> = {
+  a_valider: { label: "À valider (chef d’équipe)", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300" },
+  valide: { label: "Validé · données soumises", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  rejete: { label: "Rejeté · à reprendre", tone: "bg-red-500/12 text-red-700 dark:text-red-300" },
+}
+
+export const FORMULAIRE_CHAMPS: { id: FormulaireChamp; label: string; type?: "number" | "date" | "select"; options?: string[] }[] = [
+  { id: "chefMenage", label: "Nom du chef de ménage" },
+  { id: "sexeChef", label: "Sexe du chef de ménage", type: "select", options: ["F", "M"] },
+  { id: "avenue", label: "Avenue / rue" },
+  { id: "numero", label: "N° de parcelle" },
+  { id: "tailleMenage", label: "Taille du ménage", type: "number" },
+  { id: "telephone", label: "Téléphone du ménage" },
+  { id: "typeLogement", label: "Type de logement", type: "select", options: ["Maison individuelle", "Parcelle partagée", "Appartement", "Habitat précaire"] },
+  { id: "dateCollecte", label: "Date de collecte", type: "date" },
+]
+
+/** Seuil sous lequel un champ reconnu doit être vérifié manuellement. */
+export const SEUIL_CONFIANCE = 0.8
+
+/** Frais mobile money (part du montant versé), inclus dans le budget alloué. */
+export const TAUX_FRAIS_MM = 0.015
 
 export const PAIEMENT_STATUT: Record<PaiementStatut, { label: string; tone: string }> = {
   en_attente: { label: "En attente", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300" },
@@ -104,6 +146,22 @@ export const OPERATEURS: { id: Operateur; color: string; prefixes: string[] }[] 
   { id: "Airtel Money", color: "var(--series-4)", prefixes: ["97", "98", "99"] },
   { id: "Afrimoney", color: "var(--series-5)", prefixes: ["90", "91"] },
 ]
+
+/** Modes de règlement (ordre fixe → couleur de série). */
+export const CANAUX: Record<Canal, { label: string; short: string; color: string; detail: string }> = {
+  mobile_money: { label: "Mobile money", short: "Mobile money", color: "var(--series-1)", detail: "M-Pesa, Orange Money, Airtel Money, Afrimoney" },
+  banque: { label: "Virement bancaire", short: "Banque", color: "var(--series-5)", detail: "Virement sur le compte de l’agent" },
+  especes: { label: "Espèces", short: "Espèces", color: "var(--series-2)", detail: "Remise en caisse contre bordereau signé" },
+}
+export const CANAL_ORDER: Canal[] = ["mobile_money", "banque", "especes"]
+export const BANQUES = ["Rawbank", "Equity BCDC", "TMB", "Ecobank", "FBNBank", "Access Bank"]
+
+/** Détail lisible du moyen de règlement d’un paiement ou d’un agent. */
+export function canalDetail(x: { canal: Canal; operateur?: Operateur; banque?: string; compte?: string; caisse?: string }) {
+  if (x.canal === "banque") return [x.banque, x.compte].filter(Boolean).join(" · ") || CANAUX.banque.label
+  if (x.canal === "especes") return x.caisse ?? CANAUX.especes.label
+  return x.operateur ?? CANAUX.mobile_money.label
+}
 
 export const CATEGORIES: CategoriePaiement[] = [
   { id: "cat-rec", code: "CAT-01", libelle: "Agent recenseur", fonction: "recenseur", mode: "journalier", montantUSD: 15, description: "Indemnité journalière de terrain — fiche d’adressage et composition du ménage." },

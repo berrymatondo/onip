@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { motion } from "motion/react"
 import {
-  ArrowRight, Building2, CheckCircle2, ClipboardList, Database, Fingerprint, KeyRound, LayoutDashboard, Map as MapIcon, RefreshCw, Satellite, ShieldCheck, Smartphone, Tablet, Users, Wifi,
+  ArrowRight, Banknote, Building2, Landmark, CheckCircle2, ClipboardList, Database, Fingerprint, KeyRound, LayoutDashboard, Map as MapIcon, RefreshCw, Satellite, ShieldCheck, Smartphone, Tablet, Users, Wifi,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useNow, useOnip } from "@/lib/store"
@@ -20,6 +20,8 @@ const CONNECTEURS: Connecteur[] = [
   { id: "rh", nom: "SI RH interne ONIP", detail: "Référentiel des agents (matricule, fonction, affectation)", icon: Users, sens: "entrant", protocole: "API REST · CSV planifié", volume: "fiches agents", etat: "ok", minutes: 38 },
   { id: "mdm", nom: "Parc de tablettes (partenaire)", detail: "État des terminaux, dernière synchronisation par agent", icon: Tablet, sens: "entrant", protocole: "Webhook MDM", volume: "terminaux", etat: "ok", minutes: 12 },
   { id: "fdsu", nom: "Connectivité FDSU", detail: "Couverture des zones non desservies (Fonds de Développement du Service Universel)", icon: Satellite, sens: "entrant", protocole: "Rapport de sites · API", volume: "sites connectés", etat: "prevu", minutes: 0 },
+  { id: "banques", nom: "Banques partenaires", detail: "Virements de paie (Rawbank, Equity BCDC, TMB, Ecobank…) — DGA chargée des Finances", icon: Landmark, sens: "sortant", protocole: "Fichier de virements · SFTP", volume: "ordres de virement", etat: "ok", minutes: 64 },
+  { id: "caisse", nom: "Caisses de campagne", detail: "Remises en espèces contre bordereau signé, rapprochées par la DGA chargée des Finances", icon: Banknote, sens: "entrant", protocole: "Saisie des bordereaux · CSV", volume: "bordereaux de caisse", etat: "partiel", minutes: 180 },
   { id: "momo", nom: "Agrégateur mobile money", detail: "M-Pesa · Orange Money · Airtel Money · Afrimoney", icon: Smartphone, sens: "sortant", protocole: "API de décaissement + accusés", volume: "ordres de paiement", etat: "ok", minutes: 22 },
 ]
 
@@ -42,7 +44,7 @@ export default function View() {
     setTimeout(() => {
       setSyncing(null)
       setLast((l) => ({ ...l, [c.id]: Date.now() }))
-      log(`Synchronisation manuelle : ${c.nom}`, c.id, ["dg", "dga"], "/interoperabilite")
+      log(`Synchronisation manuelle : ${c.nom}`, c.id, ["dg", "dga", "dgaf"], "/interoperabilite")
       toast.success(`${c.nom} synchronisé`)
     }, 1400)
   }
@@ -52,7 +54,7 @@ export default function View() {
       <PageHeader
         eyebrow="Données"
         title="Interopérabilité avec l’existant ONIP"
-        description="Le tableau de bord ne remplace pas les outils de l’Office : il consolide leurs données pour la Direction générale, sans double saisie, et pilote la paie via les opérateurs mobile money."
+        description="Le tableau de bord ne remplace pas les outils de l’Office : il consolide leurs données pour la Direction générale, sans double saisie, et pilote la paie via les opérateurs mobile money, les banques partenaires et les caisses de campagne."
       />
 
       <Panel title="Architecture d’intégration" subtitle="Flux de données entre les systèmes de l’ONIP, la plateforme de pilotage et les opérateurs">
@@ -93,7 +95,7 @@ export default function View() {
               <div className="mt-4 flex justify-between border-t border-white/10 pt-3 text-[11px] text-white/60">
                 <span>{num(agents)} agents</span>
                 <span>{num(zones)} zones</span>
-                <span>4 formats d’export</span>
+                <span>5 formats d’export</span>
               </div>
             </div>
           </div>
@@ -102,6 +104,7 @@ export default function View() {
             <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sorties</div>
             {[
               [Smartphone, "Opérateurs mobile money", "Ordres de paiement & accusés"],
+              [Landmark, "Banques partenaires", "Fichiers de virements & relevés"],
               [Building2, "Comité directeur", "Rapports PDF / Excel"],
               [Database, "SI de l’ONIP", "Exports JSON / CSV, API"],
               [Wifi, "Agents terrain", "Relevés & notifications"],
@@ -156,7 +159,7 @@ export default function View() {
             ["Aucune double saisie", "Les données terrain et RH restent saisies dans les outils de l’ONIP ; la plateforme les consolide."],
             ["Souveraineté des données", "L’ONIP reste propriétaire des données ; hébergement et clés sous son contrôle."],
             ["Identifiants stables", "Matricule agent, code campagne et code zone partagés entre tous les systèmes."],
-            ["Formats ouverts", "API documentée, exports Excel, CSV, PDF et JSON pour tous les jeux de données."],
+            ["Formats ouverts", "API documentée, exports Excel, Word, PDF, CSV et JSON pour tous les jeux de données."],
           ].map(([t, d]) => (
             <li key={t} className="flex gap-2.5 rounded-xl border p-3">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />

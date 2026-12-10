@@ -1,0 +1,10 @@
+{
+  "name": "ONIP · Pilotage des campagnes d’adressage",
+  "short_name": "ONIP Pilotage",
+  "start_url": "/tableau-de-bord",
+  "display": "standalone",
+  "background_color": "#0b1b3a",
+  "theme_color": "#0b1b3a",
+  "lang": "fr",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

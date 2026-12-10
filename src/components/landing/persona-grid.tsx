@@ -9,17 +9,19 @@ import type { Role } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const PERSONAS: { id: string; role: Role; points: string[]; tone: string }[] = [
-  { id: "u-dg", role: "dg", tone: "from-brand-navy to-[#0a3a9e]", points: ["Vue nationale consolidée", "Approbation finale des lots de paie", "Rapports pour le comité directeur"] },
-  { id: "u-dga", role: "dga", tone: "from-brand-azure to-[#0a53b8]", points: ["Pilotage campagne par campagne", "Validation des lots, relance des échecs", "RH, barèmes, interopérabilité"] },
-  { id: "u-sup1", role: "superviseur", tone: "from-cyan-600 to-teal-700", points: ["Statut des zones (préparation → terminée)", "Gestion des équipes et des agents", "Attestation des présences"] },
-  { id: "u-ag1", role: "agent", tone: "from-amber-500 to-orange-600", points: ["Mes zones et mon activité", "Historique de mes paiements", "Signalement d’anomalie"] },
+  { id: "u-dg", role: "dg", tone: "from-brand-navy to-[#0a3a9e]", points: ["Vue nationale et suivi budgétaire", "Approbation des montants des lots", "Rapports pour le comité directeur"] },
+  { id: "u-dga", role: "dga", tone: "from-brand-azure to-[#0a53b8]", points: ["Création des campagnes par commune", "Registre central et affectations", "Validation des lots de paie"] },
+  { id: "u-dgaf", role: "dgaf", tone: "from-emerald-600 to-emerald-800", points: ["Budgets par quartier et par commune", "Barèmes rattachés aux agents", "Confirmation des paiements"] },
+  { id: "u-sup1", role: "superviseur", tone: "from-cyan-600 to-teal-700", points: ["Statut des zones (préparation → terminée)", "Affectation des agents du registre", "Attestation de fin des travaux"] },
+  { id: "u-ag2", role: "chef_equipe", tone: "from-orange-500 to-amber-700", points: ["Validation des formulaires papier", "Fiches de présence de l’équipe", "Avancement de ses zones"] },
+  { id: "u-ag1", role: "agent", tone: "from-amber-500 to-orange-600", points: ["Scan des formulaires papier", "Mes zones, même hors connexion", "Historique de mes paiements"] },
 ]
 
 export function PersonaGrid() {
   const router = useRouter()
   const setUser = useOnip((s) => s.setUser)
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {PERSONAS.map((p, i) => {
         const u = USERS.find((x) => x.id === p.id)!
         return (

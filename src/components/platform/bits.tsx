@@ -2,12 +2,14 @@
 
 import Link from "next/link"
 import { motion } from "motion/react"
-import { ArrowUpRight, Check, Download, FileJson, FileSpreadsheet, FileText, Printer } from "lucide-react"
+import { ArrowUpRight, Banknote, Check, Download, Landmark, Smartphone, FileJson, FileSpreadsheet, FileText, Printer, Sheet } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import type { AgentStatut, CampagneStatut, LotStatut, PaiementStatut, Zone, ZoneStatut } from "@/lib/types"
-import { AGENT_STATUT, CAMPAGNE_STATUT, LOT_ETAPES, LOT_STATUT, PAIEMENT_STATUT, ZONE_ORDER, ZONE_STATUT } from "@/lib/referentiels"
-import { exportRows, type Column, type ExportFormat } from "@/lib/export"
+import type { AgentStatut, CampagneStatut, Canal, LotStatut, Operateur, PaiementStatut, Zone, ZoneStatut } from "@/lib/types"
+import { AGENT_STATUT, CAMPAGNE_STATUT, CANAUX, canalDetail, LOT_ETAPES, ROLES, LOT_STATUT, PAIEMENT_STATUT, ZONE_ORDER, ZONE_STATUT } from "@/lib/referentiels"
+import { exportRows, FORMAT_INFO, FORMAT_ORDER, type Column, type ExportFormat } from "@/lib/export"
+import { useCurrentUser } from "@/lib/store"
+import { Fragment } from "react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -109,14 +111,31 @@ export function Empty({ icon: Icon, title, text }: { icon: React.ElementType; ti
   )
 }
 
-const FORMATS: { id: ExportFormat; label: string; hint: string; icon: React.ElementType }[] = [
-  { id: "xlsx", label: "Excel", hint: ".xls · classeur", icon: FileSpreadsheet },
-  { id: "csv", label: "CSV", hint: "séparateur « ; »", icon: FileText },
-  { id: "pdf", label: "PDF", hint: "mise en page A4", icon: Printer },
-  { id: "json", label: "JSON", hint: "interopérabilité", icon: FileJson },
-]
+export const FORMAT_ICON: Record<ExportFormat, { icon: React.ElementType; color: string }> = {
+  xlsx: { icon: FileSpreadsheet, color: "text-emerald-600" },
+  docx: { icon: FileText, color: "text-blue-600" },
+  pdf: { icon: Printer, color: "text-red-600" },
+  csv: { icon: Sheet, color: "text-slate-500" },
+  json: { icon: FileJson, color: "text-amber-600" },
+}
+
+/** Lance un export (rapport Excel, Word, PDF ou données brutes) avec suivi et signature de l’auteur. */
+export function useExport() {
+  const user = useCurrentUser()
+  return async <T,>(rows: T[], columns: Column<T>[], format: ExportFormat, meta: { name: string; title: string; subtitle?: string }) => {
+    const f = FORMAT_INFO[format]
+    const id = toast.loading(`Préparation de l’export ${f.label}…`, { description: meta.title })
+    try {
+      await exportRows(rows, columns, format, { ...meta, author: `${user.nom} — ${ROLES[user.role].label}` })
+      toast.success(`Export ${f.label} généré`, { id, description: `${num(rows.length)} ligne(s) — ${meta.title}` })
+    } catch (e) {
+      toast.error(`Export ${f.label} impossible`, { id, description: e instanceof Error ? e.message : String(e) })
+    }
+  }
+}
 
 export function ExportMenu<T>({ rows, columns, name, title, subtitle, label = "Exporter", size = "lg" }: { rows: T[]; columns: Column<T>[]; name: string; title: string; subtitle?: string; label?: string; size?: "sm" | "lg" }) {
+  const run = useExport()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -129,20 +148,20 @@ export function ExportMenu<T>({ rows, columns, name, title, subtitle, label = "E
           {title} · {num(rows.length)} ligne{rows.length > 1 ? "s" : ""}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {FORMATS.map((f) => (
-          <DropdownMenuItem
-            key={f.id}
-            className="gap-3"
-            onClick={() => {
-              exportRows(rows, columns, f.id, { name, title, subtitle })
-              toast.success(`Export ${f.label} généré`, { description: `${num(rows.length)} ligne(s) — ${title}` })
-            }}
-          >
-            <f.icon className="size-4 text-brand-azure" />
-            <span className="font-medium">{f.label}</span>
-            <span className="ml-auto text-[10px] text-muted-foreground">{f.hint}</span>
-          </DropdownMenuItem>
-        ))}
+        {FORMAT_ORDER.map((id, i) => {
+          const f = FORMAT_INFO[id]
+          const { icon: Icon, color } = FORMAT_ICON[id]
+          return (
+            <Fragment key={id}>
+              {i === 3 && <DropdownMenuSeparator />}
+              <DropdownMenuItem className="gap-3" disabled={!rows.length} onClick={() => run(rows, columns, id, { name, title, subtitle })}>
+                <Icon className={cn("size-4", color)} />
+                <span className="font-medium">{f.label}</span>
+                <span className="ml-auto text-[10px] text-muted-foreground">{f.hint}</span>
+              </DropdownMenuItem>
+            </Fragment>
+          )
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -237,5 +256,21 @@ export function Meter({ value, color = "var(--series-1)", className }: { value: 
     <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}>
       <motion.div className="h-full rounded-full" style={{ background: color }} initial={{ width: 0 }} animate={{ width: `${Math.min(100, value * 100)}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
     </div>
+  )
+}
+
+export const CANAL_ICON: Record<Canal, React.ElementType> = { mobile_money: Smartphone, banque: Landmark, especes: Banknote }
+
+/** Mode de règlement d’un paiement ou d’un agent : icône, canal et détail (opérateur, banque ou caisse). */
+export function CanalTag({ x, sub, className }: { x: { canal: Canal; operateur?: Operateur; banque?: string; compte?: string; caisse?: string }; sub?: React.ReactNode; className?: string }) {
+  const Icon = CANAL_ICON[x.canal]
+  return (
+    <span className={cn("inline-flex min-w-0 items-start gap-1.5 text-xs", className)}>
+      <Icon className="mt-0.5 size-3.5 shrink-0" style={{ color: CANAUX[x.canal].color }} />
+      <span className="min-w-0">
+        <span className="block truncate">{x.canal === "mobile_money" ? canalDetail(x) : CANAUX[x.canal].short}</span>
+        {(x.canal !== "mobile_money" || sub) && <span className="block truncate text-[10px] text-muted-foreground">{x.canal === "mobile_money" ? sub : canalDetail(x)}</span>}
+      </span>
+    </span>
   )
 }
