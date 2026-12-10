@@ -5,7 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { motion } from "motion/react"
 import type { Activite, Paiement, Zone } from "@/lib/types"
 import { CANAL_ORDER, CANAUX, OPERATEURS, ZONE_STATUT } from "@/lib/referentiels"
-import { fmtDate, num, usd } from "@/lib/format"
+import { fmtAxe, fmtDate, num, fmtMontant } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -120,7 +120,7 @@ export function PayrollWeeksChart({ paiements }: { paiements: Paiement[] }) {
           <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -6 }} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="var(--grid-line)" />
             <XAxis dataKey="semaine" tickLine={false} axisLine={false} tick={axis} />
-            <YAxis tickLine={false} axisLine={false} tick={axis} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k$` : `${v}$`)} />
+            <YAxis tickLine={false} axisLine={false} tick={axis} width={54} tickFormatter={(v) => fmtAxe(v)} />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.6 }}
               content={({ active, payload, label }) =>
@@ -131,7 +131,7 @@ export function PayrollWeeksChart({ paiements }: { paiements: Paiement[] }) {
                       <div key={s.key} className="flex items-center gap-2">
                         <span className="size-2 rounded-sm" style={{ background: s.color }} />
                         <span className="text-muted-foreground">{s.label}</span>
-                        <span className="ml-auto pl-3 font-mono font-semibold">{usd(payload[0].payload[s.key])}</span>
+                        <span className="ml-auto pl-3 font-mono font-semibold">{fmtMontant(payload[0].payload[s.key])}</span>
                       </div>
                     ))}
                   </div>
@@ -170,7 +170,7 @@ export function CanalBars({ paiements }: { paiements: Paiement[] }) {
               {r.label}
             </span>
             <span className="font-mono">
-              <b>{usd(r.total)}</b> <span className="text-muted-foreground">· {Math.round((r.total / sum) * 100)} %</span>
+              <b>{fmtMontant(r.total)}</b> <span className="text-muted-foreground">· {Math.round((r.total / sum) * 100)} %</span>
             </span>
           </div>
           <div className="h-2 rounded-full bg-muted">
@@ -184,7 +184,7 @@ export function CanalBars({ paiements }: { paiements: Paiement[] }) {
                 return (
                   <span key={o.id} className="flex justify-between gap-2">
                     <span>{o.id}</span>
-                    <span className="font-mono text-foreground">{usd(t)}</span>
+                    <span className="font-mono text-foreground">{fmtMontant(t)}</span>
                   </span>
                 )
               })}

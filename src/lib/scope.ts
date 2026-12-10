@@ -19,7 +19,10 @@ export const CAN = {
   allouerBudget: ["dgaf"] as Role[],
   transmettrePresence: ["chef_equipe"] as Role[],
   soumettreLot: ["superviseur"] as Role[],
-  validerLot: ["dga"] as Role[],
+  /** Validation des lots de paie : DGA Finances. */
+  validerLot: ["dgaf"] as Role[],
+  /** Taux de change CDF/USD (Paramètres). */
+  modifierTaux: ["dgaf"] as Role[],
   approuverLot: ["dg"] as Role[],
   /** Personnes habilitées par l’ONIP : confirmation des paiements exécutés hors plateforme. */
   confirmerPaiement: ["dgaf"] as Role[],
@@ -28,7 +31,7 @@ export const CAN = {
   validerFormulaire: ["chef_equipe"] as Role[],
   exporter: ["dg", "dga", "dgaf", "superviseur"] as Role[],
 }
-/** Direction générale : DG et les deux DGA (périmètre national). */
+/** Direction générale : DG, DGA Technique et opérations, DGA Finances (périmètre national). */
 export const DIRECTION: Role[] = ["dg", "dga", "dgaf"]
 export const STAFF: Role[] = [...DIRECTION, "superviseur"]
 export const isDirection = (r: Role) => DIRECTION.includes(r)
@@ -40,9 +43,8 @@ export const can = (u: User, k: keyof typeof CAN) => CAN[k].includes(u.role)
 /** Le lot attend-il une action de cet utilisateur ? */
 export function lotAttend(u: User, l: Lot) {
   if (u.role === "superviseur") return l.statut === "brouillon" || l.statut === "rejete"
-  if (u.role === "dga") return l.statut === "soumis"
-  if (u.role === "dg") return l.statut === "valide_dga"
-  if (u.role === "dgaf") return l.statut === "approuve_dg"
+  if (u.role === "dg") return l.statut === "valide_finances"
+  if (u.role === "dgaf") return l.statut === "soumis" || l.statut === "approuve_dg"
   return false
 }
 

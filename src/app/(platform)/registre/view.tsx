@@ -8,7 +8,7 @@ import { useOnip } from "@/lib/store"
 import { agentName, can, useScope } from "@/lib/scope"
 import { AFFECTATION_STATUT, FONCTIONS } from "@/lib/referentiels"
 import { analyser, cleNom, lireFichier, modeleCsv, type Ligne } from "@/lib/import"
-import { fmtDate, num, usd } from "@/lib/format"
+import { fmtDate, num, fmtMontant } from "@/lib/format"
 import type { Affectation, Agent } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -138,7 +138,7 @@ export default function View() {
                 <UserPlus /> Affecter à une campagne
               </Button>
             ) : (
-              <span className="text-muted-foreground">Affectation réservée au DGA et aux superviseurs.</span>
+              <span className="text-muted-foreground">Affectation réservée au DGA Technique et aux superviseurs.</span>
             )}
             <button className="ml-auto text-muted-foreground hover:text-foreground" onClick={() => setSel(new Set())}>Effacer la sélection</button>
           </div>
@@ -197,7 +197,7 @@ export default function View() {
                       </td>
                       <td className="text-xs">
                         {FONCTIONS[a.fonction].label}
-                        <span className="block text-[11px] text-muted-foreground">{k ? `${k.code} · ${usd(k.montantUSD)}/jour` : "—"}</span>
+                        <span className="block text-[11px] text-muted-foreground">{k ? `${k.code} · ${fmtMontant(k.montantUSD)}/jour` : "—"}</span>
                       </td>
                       <td className="text-xs">
                         {x && c ? (

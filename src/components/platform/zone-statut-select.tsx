@@ -7,7 +7,7 @@ import type { Zone, ZoneStatut } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-/** Changement du statut d’une zone (DGA, superviseur). Utilisable au-dessus de la carte, y compris en plein écran. */
+/** Changement du statut d’une zone (DGA Technique, superviseur). Utilisable au-dessus de la carte, y compris en plein écran. */
 export function ZoneStatutSelect({ zone, className }: { zone: Zone; className?: string }) {
   const setZoneStatut = useOnip((s) => s.setZoneStatut)
   return (

@@ -9,7 +9,7 @@ import { useOnip } from "@/lib/store"
 import { agentName, can, useScope } from "@/lib/scope"
 import { budgetZones, campagneMetrics, sumBy } from "@/lib/metrics"
 import { CANAUX, FONCTIONS, SUPERVISEURS, ZONE_ORDER, ZONE_STATUT } from "@/lib/referentiels"
-import { daysBetween, fmtDate, fromNow, num, pct, usd } from "@/lib/format"
+import { daysBetween, fmtDate, fromNow, num, pct, fmtMontant } from "@/lib/format"
 import type { Zone, ZoneStatut } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -85,7 +85,7 @@ export default function View() {
         <Kpi icon={MapIcon} label="Zones terminées" value={m.counts.terminee} hint={`${m.counts.en_cours} en cours · ${m.counts.preparation} en préparation`} accent="bg-brand-navy" />
         <Kpi icon={Home} label="Ménages recensés" value={m.menages} format={num} hint={`${pct(m.couverture)} de ${num(m.objectif)} · ${num(m.adresses)} adresses`} accent="bg-brand-azure" />
         <Kpi icon={Users} label="Agents actifs" value={m.actifs} hint={`${m.agents.length} personnes mobilisées · ${cg.length} équipes`} accent="bg-cyan-600" />
-        <Kpi icon={CircleDollarSign} label="Solde budgétaire" value={b.solde} format={usd} hint={`Budget ${usd(b.budget)} · payé ${usd(b.paye)} · prévu ${usd(b.prevision)}`} accent="bg-emerald-600" href="/budget" />
+        <Kpi icon={CircleDollarSign} label="Solde budgétaire" value={b.solde} format={fmtMontant} hint={`Budget ${fmtMontant(b.budget)} · payé ${fmtMontant(b.paye)} · prévu ${fmtMontant(b.prevision)}`} accent="bg-emerald-600" href="/budget" />
       </div>
 
       <Tabs defaultValue={zoneParam ? "zones" : "apercu"} className="mt-6">
@@ -296,7 +296,7 @@ export default function View() {
             <Panel title="Paie hebdomadaire" subtitle="Payé et reste à payer par semaine" className="xl:col-span-3">
               {cp.length ? <PayrollWeeksChart paiements={cp} /> : <Empty icon={Wallet} title="Aucun paiement" text="La paie démarre après la première semaine de terrain." />}
             </Panel>
-            <Panel title="Lots de paie" subtitle="Circuit : attestation superviseur → validation DGA → approbation DG → paiement hors plateforme → confirmation" className="xl:col-span-2">
+            <Panel title="Lots de paie" subtitle="Circuit : attestation superviseur → validation DGA Finances → approbation DG → paiement hors plateforme → confirmation" className="xl:col-span-2">
               <div className="space-y-2">
                 {cl.length === 0 && <p className="text-sm text-muted-foreground">Aucun lot pour l’instant.</p>}
                 {cl.map((l) => {
@@ -309,7 +309,7 @@ export default function View() {
                         <div className="text-[11px] text-muted-foreground">{ps.length} agents</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-mono text-sm font-semibold">{usd(sumBy(ps, (p) => p.net))}</div>
+                        <div className="font-mono text-sm font-semibold">{fmtMontant(sumBy(ps, (p) => p.net))}</div>
                         <LotBadge s={l.statut} />
                       </div>
                     </Link>
@@ -372,7 +372,7 @@ export default function View() {
                       </button>
                     ))}
                   </div>
-                  {!editable && <p className="mt-2 text-[11px] text-muted-foreground">Seuls le DGA, le superviseur et le chef d’équipe peuvent modifier l’état d’une zone.</p>}
+                  {!editable && <p className="mt-2 text-[11px] text-muted-foreground">Seuls le DGA Technique, le superviseur et le chef d’équipe peuvent modifier l’état d’une zone.</p>}
                 </div>
                 <div>
                   <div className="mb-2 text-xs font-semibold">Agents de l’équipe</div>

@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AffectationDialog } from "./affectation-dialog"
 import { Pill } from "./bits"
-import { cdf, fmtDate, fromNow, num, usd } from "@/lib/format"
+import { fmtEquivalent, fmtDate, fromNow, num, fmtMontant } from "@/lib/format"
 import type { Paiement } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -115,8 +115,8 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={FileCheck2} label="Fiches validées" value={a.fiches} format={num} hint={a.joursPrestes ? `${(a.fiches / a.joursPrestes).toFixed(1).replace(".", ",")} fiches / jour` : "—"} accent="bg-brand-navy" />
         <Kpi icon={CalendarDays} label="Jours prestés" value={a.joursPrestes} hint={`Au registre depuis le ${fmtDate(a.importLe ?? a.recruteLe)}`} accent="bg-brand-azure" />
-        <Kpi icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => usd(n, true)} hint={cdf(t.paye)} accent="bg-emerald-600" />
-        <Kpi icon={Hourglass} label="Reste à payer" value={t.reste} format={(n) => usd(n, true)} hint={t.nEchec ? `${t.nEchec} paiement(s) en échec` : "En cours de validation"} accent="bg-amber-500" />
+        <Kpi icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => fmtMontant(n, true)} hint={fmtEquivalent(t.paye)} accent="bg-emerald-600" />
+        <Kpi icon={Hourglass} label="Reste à payer" value={t.reste} format={(n) => fmtMontant(n, true)} hint={t.nEchec ? `${t.nEchec} paiement(s) en échec` : "En cours de validation"} accent="bg-amber-500" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -148,7 +148,7 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
             <div className="font-mono text-[10px] text-muted-foreground">Barème rattaché · {cat.code}</div>
             <div className="font-semibold">{cat.libelle}</div>
             <div className="mt-1 font-heading text-xl font-bold">
-              {usd(cat.montantUSD, true)} <span className="text-xs font-normal text-muted-foreground">{MODE_LABEL[cat.mode]}</span>
+              {fmtMontant(cat.montantUSD, true)} <span className="text-xs font-normal text-muted-foreground">{MODE_LABEL[cat.mode]}</span>
             </div>
             <p className="mt-1 text-muted-foreground">+ prime de performance et forfait communication selon barème.</p>
           </div>
@@ -273,11 +273,11 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
                     </td>
                     <td className="text-right font-mono text-xs">{p.jours}</td>
                     <td className="text-right font-mono text-xs">{p.fiches}</td>
-                    <td className="text-right font-mono text-xs">{usd(p.base, true)}</td>
-                    <td className="text-right font-mono text-xs">{p.prime ? usd(p.prime, true) : "—"}</td>
-                    <td className="text-right font-mono text-xs">{p.forfait ? usd(p.forfait, true) : "—"}</td>
-                    <td className="text-right font-mono text-xs text-brand-red">{p.retenue ? `−${usd(p.retenue, true)}` : "—"}</td>
-                    <td className="text-right font-mono text-sm font-semibold">{usd(p.net, true)}</td>
+                    <td className="text-right font-mono text-xs">{fmtMontant(p.base, true)}</td>
+                    <td className="text-right font-mono text-xs">{p.prime ? fmtMontant(p.prime, true) : "—"}</td>
+                    <td className="text-right font-mono text-xs">{p.forfait ? fmtMontant(p.forfait, true) : "—"}</td>
+                    <td className="text-right font-mono text-xs text-brand-red">{p.retenue ? `−${fmtMontant(p.retenue, true)}` : "—"}</td>
+                    <td className="text-right font-mono text-sm font-semibold">{fmtMontant(p.net, true)}</td>
                     <td className="pl-4"><CanalTag x={p} /></td>
                     <td className="pl-4 max-md:pr-4">
                       <PaiementBadge s={p.statut} />
@@ -316,7 +316,7 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><AlertCircle className="size-4 text-amber-500" /> Signaler une anomalie</DialogTitle>
-            <DialogDescription>Paiement {anomalie?.semaine} · {anomalie && usd(anomalie.net, true)}. Votre superviseur et la DGA chargée des Finances seront notifiés.</DialogDescription>
+            <DialogDescription>Paiement {anomalie?.semaine} · {anomalie && fmtMontant(anomalie.net, true)}. Votre superviseur et la DGA chargée des Finances seront notifiés.</DialogDescription>
           </DialogHeader>
           <Textarea rows={4} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="ex. Montant reçu inférieur, 6 jours prestés au lieu de 5…" />
           <DialogFooter>
@@ -368,7 +368,7 @@ function AffLigne({ x, manage, onClose }: { x: Affectation; manage: boolean; onC
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
         <span>{fmtDate(x.debut)} → {fmtDate(x.fin)}{x.closLe && x.statut !== "active" ? ` (${x.statut === "cloturee" ? "clôturée" : "suspendue"} le ${fmtDate(x.closLe)})` : ""}</span>
-        <span>{dureeAffectation(x)} jours × {cat ? usd(cat.montantUSD) : "—"} = <b className="font-mono text-foreground">{usd(coutAffectation(x, categories))}</b> prévus</span>
+        <span>{dureeAffectation(x)} jours × {cat ? fmtMontant(cat.montantUSD) : "—"} = <b className="font-mono text-foreground">{fmtMontant(coutAffectation(x, categories))}</b> prévus</span>
         {x.motif && <span>Motif : {x.motif}</span>}
       </div>
       {manage && x.statut === "active" && (

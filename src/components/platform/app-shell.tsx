@@ -7,7 +7,7 @@ import { useTheme } from "next-themes"
 import { motion } from "motion/react"
 import {
   Bell, BookOpen, Check, ChevronsUpDown, FileDown, History, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, Network, PanelLeftClose, PanelLeftOpen,
-  RotateCcw, Scale, Search, Sun, UserRound, Users, UsersRound, Wallet, Flag, BookUser, PiggyBank, ClipboardPen, Wifi, WifiOff, SignalLow, RefreshCw, CloudUpload,
+  RotateCcw, Scale, Search, Sun, Settings, ShieldCheck, Coins, UserRound, Users, UsersRound, Wallet, Flag, BookUser, PiggyBank, ClipboardPen, Wifi, WifiOff, SignalLow, RefreshCw, CloudUpload,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -30,6 +30,8 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CommandMenu } from "./command-menu"
+import { DEVISES, type Devise } from "@/lib/devise"
+import { can } from "@/lib/scope"
 
 type NavItem = { href: string; label: string; icon: React.ElementType; roles?: Role[]; badge?: "lots" | "formulaires"; agentLabel?: string }
 
@@ -70,6 +72,13 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/exports", label: "Exports & rapports", icon: FileDown, roles: STAFF },
       { href: "/interoperabilite", label: "Interopérabilité", icon: Network, roles: DIRECTION },
       { href: "/journal", label: "Journal d’activité", icon: History, roles: DIRECTION },
+    ],
+  },
+  {
+    group: "Administration",
+    items: [
+      { href: "/parametres", label: "Paramètres", icon: Settings, roles: DIRECTION },
+      { href: "/audit", label: "Journal d’audit", icon: ShieldCheck, roles: DIRECTION },
     ],
   },
   {
@@ -263,6 +272,7 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
 }
 
 function RoleSwitcher() {
+  const { resolvedTheme, setTheme } = useTheme()
   const user = useCurrentUser()
   const setUser = useOnip((s) => s.setUser)
   const router = useRouter()
@@ -306,6 +316,10 @@ function RoleSwitcher() {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
+        <DropdownMenuItem className="gap-2 sm:hidden" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+          <Sun className="size-4 dark:hidden" />
+          <Moon className="hidden size-4 dark:block" /> {resolvedTheme === "dark" ? "Thème clair" : "Thème sombre"}
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/" className="gap-2">
             <LogOut className="size-4" /> Quitter la plateforme
@@ -441,10 +455,56 @@ function Connexion() {
   )
 }
 
+/** Devise d’affichage (USD / CDF), commune à toutes les pages ; rappel du taux en vigueur. */
+function DeviseSwitcher() {
+  const user = useCurrentUser()
+  const devise = useOnip((s) => s.devise)
+  const taux = useOnip((s) => s.tauxCDF)
+  const setDevise = useOnip((s) => s.setDevise)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="lg" className="gap-1 rounded-xl px-2.5 font-mono text-xs font-bold" aria-label={`Devise d’affichage : ${DEVISES[devise].label}`}>
+          <Coins className="size-4 text-brand-azure" />
+          {devise}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[min(17rem,calc(100vw-1.5rem))]">
+        <DropdownMenuLabel className="text-xs">Afficher les montants en</DropdownMenuLabel>
+        {(Object.keys(DEVISES) as Devise[]).map((d) => (
+          <DropdownMenuItem
+            key={d}
+            className="gap-3"
+            onClick={() => {
+              if (d === devise) return
+              setDevise(d)
+              toast(`Montants affichés en ${DEVISES[d].label.toLowerCase()}`, { description: `1 USD = ${taux.toLocaleString("fr-FR")} CDF` })
+            }}
+          >
+            <span className="w-9 font-mono text-xs font-bold">{d}</span>
+            <span className="flex-1 text-xs">{DEVISES[d].label}</span>
+            {d === devise && <Check className="size-4 text-brand-azure" />}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+          Taux en vigueur : <b className="font-mono text-foreground">1 USD = {taux.toLocaleString("fr-FR")} CDF</b>
+          <span className="block">Fixé par la {ROLES.dgaf.label}.</span>
+        </div>
+        {can(user, "modifierTaux") && (
+          <DropdownMenuItem asChild>
+            <Link href="/parametres" className="gap-2 text-xs"><Settings className="size-4" /> Modifier le taux</Link>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
   return (
-    <Button variant="outline" size="icon-lg" className="rounded-xl" aria-label="Changer de thème" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+    <Button variant="outline" size="icon-lg" className="hidden rounded-xl sm:inline-flex" aria-label="Changer de thème" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
       <Sun className="size-4 dark:hidden" />
       <Moon className="hidden size-4 dark:block" />
     </Button>
@@ -461,6 +521,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const user = useCurrentUser()
   const asParam = useSearchParams().get("as")
   const collapsedPref = useOnip((s) => s.sidebarCollapsed)
+  const devise = useOnip((s) => s.devise)
+  const tauxCDF = useOnip((s) => s.tauxCDF)
   const toggleSidebar = useOnip((s) => s.toggleSidebar)
   const collapsed = hydrated && collapsedPref
 
@@ -532,6 +594,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <RotateCcw className="size-4" />
             </Button>
             {hydrated && <Connexion />}
+            {hydrated && <DeviseSwitcher />}
             <ThemeToggle />
             {hydrated && <Notifications />}
             {hydrated ? <RoleSwitcher /> : <Skeleton className="h-10 w-16 rounded-xl sm:w-40" />}
@@ -541,7 +604,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-dots opacity-60 mask-fade-b" />
           <div className="relative mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
             {hydrated ? (
-              <motion.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+              // Changement de devise ou de taux : la page est redessinée pour recalculer tous les montants.
+              <motion.div key={`${pathname}|${devise}|${tauxCDF}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
                 {children}
               </motion.div>
             ) : (

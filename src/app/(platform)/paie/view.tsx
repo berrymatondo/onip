@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { payTotals, sumBy } from "@/lib/metrics"
 import { CANAL_ORDER, CANAUX, canalDetail, FONCTIONS, LOT_STATUT, PAIEMENT_STATUT, ROLES, SUPERVISEURS, USERS } from "@/lib/referentiels"
-import { cdf, fmtDate, num, usd } from "@/lib/format"
+import { fmtEquivalent, fmtDate, num, fmtMontant } from "@/lib/format"
 import type { Canal, Lot, PaiementStatut } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -102,14 +102,14 @@ function StaffPay() {
   }, [paiements, statut, camp, canal, q, agents])
 
   const act = (l: Lot) => {
-    const total = usd(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net))
+    const total = fmtMontant(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net))
     // Garder ce lot affiché après l’action (sinon la liste se retrie et un autre lot s’affiche).
     setLotId(l.id)
     if (l.statut === "brouillon" || l.statut === "rejete") setAttester(l)
     else if (l.statut === "soumis") {
       validerLot(l.id)
       toast.success("Lot validé — transmis au DG pour l’approbation des montants", { description: `${l.id} · ${total}` })
-    } else if (l.statut === "valide_dga") {
+    } else if (l.statut === "valide_finances") {
       approuverLot(l.id)
       toast.success("Montants approuvés — paiement à exécuter par les personnes habilitées", { description: `${l.id} · ${total}` })
     } else if (l.statut === "approuve_dg") setConfirmer(l)
@@ -119,7 +119,7 @@ function StaffPay() {
       ? { label: l.statut === "rejete" ? "Corriger et soumettre à nouveau" : "Attester la fin des travaux et soumettre", icon: FileSignature, ok: can(user, "soumettreLot") }
       : l.statut === "soumis"
         ? { label: "Valider le lot", icon: CheckCheck, ok: can(user, "validerLot") }
-        : l.statut === "valide_dga"
+        : l.statut === "valide_finances"
           ? { label: "Approuver les montants", icon: ShieldCheck, ok: can(user, "approuverLot") }
           : l.statut === "approuve_dg"
             ? { label: "Confirmer les paiements exécutés", icon: ClipboardCheck, ok: can(user, "confirmerPaiement") }
@@ -130,15 +130,15 @@ function StaffPay() {
       <PageHeader
         eyebrow="Paie"
         title="Paie des agents"
-        description="Circuit des lots : le superviseur atteste la fin des travaux et joint les fiches de présence ; le DGA valide ou renvoie avec une note motivée ; le DG approuve les montants ; les personnes habilitées par l’ONIP paient hors plateforme, puis la confirmation alimente le journal et actualise les montants payés."
+        description="Circuit des lots : le superviseur atteste la fin des travaux et joint les fiches de présence ; la DGA Finances valide ou renvoie avec une note motivée ; le DG approuve les montants ; les personnes habilitées par l’ONIP paient hors plateforme, puis la confirmation alimente le journal et actualise les montants payés."
         actions={<ExportMenu name="paiements" title="Paiements des agents" subtitle="Toutes campagnes du périmètre" rows={filtered} columns={cols} />}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Kpi icon={CircleDollarSign} label="Total payé" value={t.paye} format={usd} hint={cdf(t.paye)} accent="bg-emerald-600" />
-        <Kpi icon={Hourglass} label="Reste à payer" value={t.reste} format={usd} hint={`${usd(t.attente)} en circuit de validation`} accent="bg-amber-500" />
+        <Kpi icon={CircleDollarSign} label="Total payé" value={t.paye} format={fmtMontant} hint={fmtEquivalent(t.paye)} accent="bg-emerald-600" />
+        <Kpi icon={Hourglass} label="Reste à payer" value={t.reste} format={fmtMontant} hint={`${fmtMontant(t.attente)} en circuit de validation`} accent="bg-amber-500" />
         <Kpi icon={Layers} label="Lots en circuit" value={pendingLots.length} hint={`${lots.filter((l) => lotAttend(user, l)).length} en attente de votre action`} accent="bg-brand-navy" />
-        <Kpi icon={AlertTriangle} label="Paiements en échec" value={t.nEchec} hint={`${usd(t.echec)} à relancer`} accent="bg-brand-red" href="/paie?statut=echec" />
+        <Kpi icon={AlertTriangle} label="Paiements en échec" value={t.nEchec} hint={`${fmtMontant(t.echec)} à relancer`} accent="bg-brand-red" href="/paie?statut=echec" />
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
@@ -176,7 +176,7 @@ function StaffPay() {
                         <div className="truncate text-[11px] text-muted-foreground">{l.periode}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-mono text-xs font-semibold">{usd(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net))}</div>
+                        <div className="font-mono text-xs font-semibold">{fmtMontant(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net))}</div>
                         <LotBadge s={l.statut} />
                       </div>
                     </button>
@@ -195,9 +195,9 @@ function StaffPay() {
                       <p className="text-xs text-muted-foreground">Période du {lot.periode}</p>
                     </div>
                     <div className="text-left md:text-right">
-                      <div className="font-heading text-3xl font-bold">{usd(sumBy(lotPays, (p) => p.net), true)}</div>
+                      <div className="font-heading text-3xl font-bold">{fmtMontant(sumBy(lotPays, (p) => p.net), true)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {lotPays.length} agents · {cdf(sumBy(lotPays, (p) => p.net))}
+                        {lotPays.length} agents · {fmtEquivalent(sumBy(lotPays, (p) => p.net))}
                       </div>
                     </div>
                   </div>
@@ -206,7 +206,7 @@ function StaffPay() {
                   </div>
                   {lot.motifRejet && lot.statut === "rejete" && (
                     <div className="mt-4 flex gap-2 rounded-xl border border-brand-red/30 bg-brand-red/5 p-3 text-xs">
-                      <XCircle className="size-4 shrink-0 text-brand-red" /> Renvoyé par le DGA : {lot.motifRejet}
+                      <XCircle className="size-4 shrink-0 text-brand-red" /> Renvoyé par la DGA Finances : {lot.motifRejet}
                     </div>
                   )}
                   <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -252,7 +252,7 @@ function StaffPay() {
                     ].map(([l, v]) => (
                       <div key={l as string}>
                         <div className="text-muted-foreground">{l}</div>
-                        <div className="font-mono text-sm font-semibold">{usd(v as number, true)}</div>
+                        <div className="font-mono text-sm font-semibold">{fmtMontant(v as number, true)}</div>
                       </div>
                     ))}
                   </div>
@@ -265,7 +265,7 @@ function StaffPay() {
                           <div className="flex items-center gap-1.5 font-medium">
                             <Icon className="size-3.5" style={{ color: CANAUX[c].color }} /> {CANAUX[c].label}
                           </div>
-                          <div className="mt-1 font-mono font-semibold">{usd(sumBy(ps, (p) => p.net))}</div>
+                          <div className="mt-1 font-mono font-semibold">{fmtMontant(sumBy(ps, (p) => p.net))}</div>
                           <div className="text-[10px] text-muted-foreground">{ps.length} bénéficiaires</div>
                         </div>
                       )
@@ -330,9 +330,9 @@ function StaffPay() {
                               </td>
                               <td className="text-right font-mono text-xs">{p.jours}</td>
                               <td className="text-right font-mono text-xs">{p.fiches}</td>
-                              <td className="text-right font-mono text-xs">{usd(p.base, true)}</td>
-                              <td className="text-right font-mono text-xs">{usd(p.prime + p.forfait, true)}</td>
-                              <td className="text-right font-mono font-semibold">{usd(p.net, true)}</td>
+                              <td className="text-right font-mono text-xs">{fmtMontant(p.base, true)}</td>
+                              <td className="text-right font-mono text-xs">{fmtMontant(p.prime + p.forfait, true)}</td>
+                              <td className="text-right font-mono font-semibold">{fmtMontant(p.net, true)}</td>
                               <td className="px-5">
                                 <div className="flex items-center gap-2">
                                   <PaiementBadge s={p.statut} />
@@ -392,7 +392,7 @@ function StaffPay() {
             <div className="mb-2 flex justify-between text-xs text-muted-foreground">
               <span>{num(filtered.length)} paiement(s)</span>
               <span>
-                Total : <b className="font-mono text-foreground">{usd(sumBy(filtered, (p) => p.net), true)}</b>
+                Total : <b className="font-mono text-foreground">{fmtMontant(sumBy(filtered, (p) => p.net), true)}</b>
               </span>
             </div>
             <div className="-mx-4 sm:-mx-5 overflow-x-auto">
@@ -424,7 +424,7 @@ function StaffPay() {
                         <td>
                           <CanalTag x={p} />
                         </td>
-                        <td className="text-right font-mono font-semibold">{usd(p.net, true)}</td>
+                        <td className="text-right font-mono font-semibold">{fmtMontant(p.net, true)}</td>
                         <td className="pl-4 max-md:pr-4">
                           <PaiementBadge s={p.statut} />
                           {p.statut === "echec" && can(user, "relancer") && (
@@ -560,9 +560,9 @@ function AttestationDialog({ lot, onClose }: { lot: Lot; onClose: () => void }) 
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Attester la fin des travaux · {lot.id}</DialogTitle>
-          <DialogDescription>{c?.code} — {c?.nom} · {lot.periode}. Cochez les zones concernées, joignez les fiches de présence puis soumettez le lot au DGA.</DialogDescription>
+          <DialogDescription>{c?.code} — {c?.nom} · {lot.periode}. Cochez les zones concernées, joignez les fiches de présence puis soumettez le lot à la DGA Finances.</DialogDescription>
         </DialogHeader>
-        {lot.motifRejet && <p className="rounded-lg bg-brand-red/5 px-3 py-2 text-xs text-brand-red">Note du DGA : {lot.motifRejet}</p>}
+        {lot.motifRejet && <p className="rounded-lg bg-brand-red/5 px-3 py-2 text-xs text-brand-red">Note de la DGA Finances : {lot.motifRejet}</p>}
         <div className="space-y-4">
           <div>
             <Label className="mb-1.5 text-xs">Zones où les travaux sont terminés</Label>
@@ -602,7 +602,7 @@ function AttestationDialog({ lot, onClose }: { lot: Lot; onClose: () => void }) 
             disabled={!atteste || !zoneIds.size || !fiches.length || (lot.statut === "rejete" && !note.trim())}
             onClick={() => {
               soumettre(lot.id, { zoneIds: [...zoneIds], fiches, note: note.trim() || undefined })
-              toast.success(lot.statut === "rejete" ? "Lot corrigé et soumis à nouveau au DGA" : "Fin des travaux attestée — lot soumis au DGA", { description: `${zoneIds.size} zone(s) · ${fiches.length} fiche(s) de présence` })
+              toast.success(lot.statut === "rejete" ? "Lot corrigé et soumis à nouveau à la DGA Finances" : "Fin des travaux attestée — lot soumis à la DGA Finances", { description: `${zoneIds.size} zone(s) · ${fiches.length} fiche(s) de présence` })
               onClose()
             }}
           >
@@ -648,14 +648,14 @@ function ConfirmationDialog({ lot, onClose }: { lot: Lot; onClose: () => void })
                   <Checkbox checked={echecs.has(p.id)} onCheckedChange={(v) => setEchecs((s) => { const n = new Set(s); if (v) n.add(p.id); else n.delete(p.id); return n })} />
                   <span className="flex-1 truncate">{agentName(agents.find((a) => a.id === p.agentId))}</span>
                   <span className="text-muted-foreground">{CANAUX[p.canal].short}</span>
-                  <span className="w-20 text-right font-mono">{usd(p.net, true)}</span>
+                  <span className="w-20 text-right font-mono">{fmtMontant(p.net, true)}</span>
                 </label>
               ))}
             </div>
           </div>
           {echecs.size > 0 && <Input value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Motif des échecs (ex. numéro non enregistré chez l’opérateur)" className="text-xs" />}
           <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs">
-            {paiements.length - echecs.size} paiement(s) confirmé(s) pour <b className="font-mono">{usd(total, true)}</b> — enregistrés au journal et ajoutés aux montants payés du suivi budgétaire.
+            {paiements.length - echecs.size} paiement(s) confirmé(s) pour <b className="font-mono">{fmtMontant(total, true)}</b> — enregistrés au journal et ajoutés aux montants payés du suivi budgétaire.
           </p>
         </div>
         <DialogFooter>
@@ -664,7 +664,7 @@ function ConfirmationDialog({ lot, onClose }: { lot: Lot; onClose: () => void })
             disabled={reference.trim().length < 3}
             onClick={() => {
               confirmer(lot.id, { reference: reference.trim(), echecs: [...echecs], motif: motif.trim() || undefined })
-              toast.success("Paiements confirmés", { description: `${lot.id} · ${usd(total)} payés${echecs.size ? ` · ${echecs.size} échec(s) à reprendre` : ""}` })
+              toast.success("Paiements confirmés", { description: `${lot.id} · ${fmtMontant(total)} payés${echecs.size ? ` · ${echecs.size} échec(s) à reprendre` : ""}` })
               onClose()
             }}
           >
@@ -693,13 +693,13 @@ function AgentPay() {
         actions={<ExportMenu name={`releve-${me.matricule}`} title={`Relevé de paiements — ${agentName(me)}`} subtitle={`${me.matricule} · ${c?.code ?? ""}`} rows={sorted} columns={payColumns(agents, campagnes)} label="Mon relevé" />}
       />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <Kpi className="col-span-2 sm:col-span-1" icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => usd(n, true)} hint={cdf(t.paye)} accent="bg-emerald-600" />
-        <Kpi icon={Hourglass} label="En attente" value={t.attente} format={(n) => usd(n, true)} hint="Lot en circuit de validation" accent="bg-amber-500" />
-        <Kpi icon={AlertTriangle} label="À relancer" value={t.echec} format={(n) => usd(n, true)} hint={t.nEchec ? "Contactez votre superviseur" : "Aucun échec"} accent="bg-brand-red" />
+        <Kpi className="col-span-2 sm:col-span-1" icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => fmtMontant(n, true)} hint={fmtEquivalent(t.paye)} accent="bg-emerald-600" />
+        <Kpi icon={Hourglass} label="En attente" value={t.attente} format={(n) => fmtMontant(n, true)} hint="Lot en circuit de validation" accent="bg-amber-500" />
+        <Kpi icon={AlertTriangle} label="À relancer" value={t.echec} format={(n) => fmtMontant(n, true)} hint={t.nEchec ? "Contactez votre superviseur" : "Aucun échec"} accent="bg-brand-red" />
       </div>
       {user.role === "chef_equipe" && <PresencesEquipe />}
       {current && lot && (
-        <Panel className="mt-6" title={`Paiement en cours · ${current.semaine}`} subtitle={`${lot.periode} · ${usd(current.net, true)}`}>
+        <Panel className="mt-6" title={`Paiement en cours · ${current.semaine}`} subtitle={`${lot.periode} · ${fmtMontant(current.net, true)}`}>
           <LotStepper statut={lot.statut} />
         </Panel>
       )}
@@ -710,12 +710,12 @@ function AgentPay() {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">{lots.find((l) => l.id === p.lotId)?.periode}</div>
               <div className="text-xs text-muted-foreground">
-                {p.jours} jours × barème · {p.fiches} fiches{p.prime ? ` · prime ${usd(p.prime, true)}` : ""}{p.retenue ? ` · retenue ${usd(p.retenue, true)}` : ""}
+                {p.jours} jours × barème · {p.fiches} fiches{p.prime ? ` · prime ${fmtMontant(p.prime, true)}` : ""}{p.retenue ? ` · retenue ${fmtMontant(p.retenue, true)}` : ""}
               </div>
               <div className="mt-0.5 text-[11px] text-muted-foreground">{p.reference ? `${CANAUX[p.canal].short} · ${canalDetail(p)} · réf. ${p.reference} · ${fmtDate(p.payeLe!, "d MMM à HH:mm")}` : p.motifEchec ?? `${CANAUX[p.canal].short} · ${LOT_STATUT[lots.find((l) => l.id === p.lotId)!.statut].label}`}</div>
             </div>
             <PaiementBadge s={p.statut} />
-            <div className="w-28 text-right font-heading text-lg font-bold">{usd(p.net, true)}</div>
+            <div className="w-28 text-right font-heading text-lg font-bold">{fmtMontant(p.net, true)}</div>
           </div>
         ))}
       </div>

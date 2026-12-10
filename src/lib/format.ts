@@ -1,6 +1,6 @@
 import { format, formatDistanceToNowStrict } from "date-fns"
 import { fr } from "date-fns/locale"
-import { TAUX_CDF } from "./referentiels"
+import { deviseCourante } from "./devise"
 
 export const DAY = 86_400_000
 
@@ -31,16 +31,50 @@ export function periodLabel(monday: Date) {
 const usdFmt = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
 const usdFmt2 = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const numFmt = new Intl.NumberFormat("fr-FR")
+const dec = (n: number, d: number) => n.toFixed(d).replace(".", ",")
 
-export const usd = (n: number, cents = false) => (cents ? usdFmt2 : usdFmt).format(n)
-export const cdf = (n: number) => `${numFmt.format(Math.round(n * TAUX_CDF))} FC`
+const usdTexte = (n: number, cents = false) => (cents ? usdFmt2 : usdFmt).format(n)
+const cdfTexte = (n: number, taux: number) => `${numFmt.format(Math.round(n * taux))} FC`
+
+/** Montant (stocké en USD) affiché dans la devise choisie par l’utilisateur. Le franc congolais est arrondi à l’unité. */
+export const fmtMontant = (n: number, cents = false) => {
+  const { devise, taux } = deviseCourante()
+  return devise === "CDF" ? cdfTexte(n, taux) : usdTexte(n, cents)
+}
+/** Équivalent dans l’autre devise (affiché en complément du montant principal). */
+export const fmtEquivalent = (n: number) => {
+  const { devise, taux } = deviseCourante()
+  return devise === "CDF" ? usdTexte(n, true) : cdfTexte(n, taux)
+}
+/** Montant en dollars, quelle que soit la devise d’affichage (journal d’audit, références comptables). */
+export const fmtUsd = usdTexte
+/** Valeur numérique convertie dans la devise d’affichage (graphiques). */
+export const versDevise = (n: number) => {
+  const { devise, taux } = deviseCourante()
+  return devise === "CDF" ? n * taux : n
+}
+export const symboleDevise = () => (deviseCourante().devise === "CDF" ? "FC" : "$")
+
 export const num = (n: number) => numFmt.format(Math.round(n))
 export const pct = (n: number, d = 0) => `${(n * 100).toFixed(d).replace(".", ",")} %`
 
-export function compactUsd(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2).replace(".", ",")} M$`
-  if (n >= 10_000) return `${Math.round(n / 1000)} k$`
-  return usd(n)
+/** Montant abrégé (k, M, Md) dans la devise d’affichage. */
+export function fmtCompact(n: number) {
+  const v = versDevise(n)
+  const s = symboleDevise()
+  if (v >= 1_000_000_000) return `${dec(v / 1_000_000_000, 2)} Md ${s}`
+  if (v >= 1_000_000) return `${dec(v / 1_000_000, v >= 100_000_000 ? 0 : 2)} M${s === "$" ? "$" : " FC"}`
+  if (v >= 10_000) return `${Math.round(v / 1000)} k${s === "$" ? "$" : " FC"}`
+  return fmtMontant(n)
+}
+
+/** Graduation d’axe : valeur en USD convertie et abrégée (ex. « 12k$ », « 34 M FC »). */
+export function fmtAxe(n: number) {
+  const v = versDevise(n)
+  const s = symboleDevise() === "$" ? "$" : " FC"
+  if (v >= 1_000_000) return `${dec(v / 1_000_000, v >= 10_000_000 ? 0 : 1)}M${s}`
+  if (v >= 1000) return `${Math.round(v / 1000)}k${s}`
+  return `${Math.round(v)}${s}`
 }
 
 export const fmtDate = (d: string | Date, f = "d MMM yyyy") => format(new Date(d), f, { locale: fr })

@@ -4,10 +4,12 @@ import { create } from "zustand"
 import { persist, createJSONStorage } from "zustand/middleware"
 import { useState, useSyncExternalStore } from "react"
 import type {
-  Affectation, Agent, AgentStatut, Campagne, Evenement, Fonction, Formulaire, FormulaireChamp, Lot, OperationHorsLigne, PieceType, Role, Zone, ZoneStatut,
+  Affectation, Agent, AgentStatut, AuditEntry, Campagne, Evenement, Fonction, Formulaire, FormulaireChamp, Lot, OperationHorsLigne, PieceType, Role, Zone, ZoneStatut,
 } from "./types"
 import { createSeed, type Seed } from "./seed"
 import { CATEGORIES, SUPERVISEURS, USERS, ZONE_STATUT } from "./referentiels"
+import { appliquerDevise, TAUX_CDF_DEFAUT, type Devise } from "./devise"
+import { fmtUsd } from "./format"
 
 /** Ligne du fichier d’import du registre (Excel ou CSV du département chargé du recrutement). */
 export interface ImportRow {
@@ -45,6 +47,12 @@ interface State extends Seed {
   /** Opérations saisies hors connexion, en attente de synchronisation. */
   enAttente: OperationHorsLigne[]
   derniereSynchro: string
+  /** Devise d’affichage des montants (préférence de l’appareil). */
+  devise: Devise
+  /** Taux en vigueur : nombre de francs congolais pour 1 dollar américain (fixé par la DGA Finances). */
+  tauxCDF: number
+  setDevise: (d: Devise) => void
+  setTaux: (taux: number, motif: string) => void
   toggleMap: () => void
   setUser: (id: string) => void
   toggleSidebar: () => void
@@ -98,6 +106,12 @@ export const useOnip = create<State>()(
         // Hors connexion : l’opération est enregistrée localement et mise en file pour synchronisation.
         if (isOffline()) set({ enAttente: [...get().enAttente, { id: ev.id, at: ev.at, label: ev.action }] })
       }
+      /** Journal d’audit : changements importants, attribués et horodatés (ajout seul). */
+      const tracer = (e: Omit<AuditEntry, "id" | "at" | "acteurId" | "role">) => {
+        const u = me()
+        const entry: AuditEntry = { ...e, id: `au-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), acteurId: u.id, role: u.role }
+        set({ audit: [entry, ...get().audit].slice(0, 2000) })
+      }
       const note = (l: Lot, texte: string) => [...(l.historique ?? []), { at: new Date().toISOString(), role: me().role, auteur: me().nom, texte }]
       const patchLot = (lotId: string, f: (l: Lot) => Partial<Lot>) => set({ lots: get().lots.map((l) => (l.id === lotId ? { ...l, ...f(l) } : l)) })
       return {
@@ -107,10 +121,28 @@ export const useOnip = create<State>()(
         showMap: true,
         enAttente: [],
         derniereSynchro: new Date().toISOString(),
+        devise: "USD",
+        tauxCDF: TAUX_CDF_DEFAUT,
+        setDevise: (devise) => {
+          appliquerDevise(devise, get().tauxCDF)
+          set({ devise })
+        },
+        setTaux: (taux, motif) => {
+          const avant = get().tauxCDF
+          if (!(taux > 0) || taux === avant) return
+          appliquerDevise(get().devise, taux)
+          set({ tauxCDF: taux })
+          const f = (n: number) => `1 USD = ${n.toLocaleString("fr-FR")} CDF`
+          tracer({ categorie: "parametres", action: "Taux de change CDF/USD modifié", cible: "taux-cdf", avant: f(avant), apres: f(taux), motif, lien: "/parametres" })
+          push({ action: `Taux de change mis à jour : ${f(taux)} (auparavant ${avant.toLocaleString("fr-FR")})`, cible: "taux-cdf", lien: "/parametres", pour: ["dg", "dga", "superviseur"] })
+        },
         toggleMap: () => set({ showMap: !get().showMap }),
         setUser: (id) => set({ userId: id }),
         toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
-        reset: () => set({ ...fresh(), enAttente: [] }),
+        reset: () => {
+          appliquerDevise(get().devise, TAUX_CDF_DEFAUT)
+          set({ ...fresh(), enAttente: [], tauxCDF: TAUX_CDF_DEFAUT })
+        },
         markAllRead: () => {
           const role = me().role
           set({ evenements: get().evenements.map((e) => (e.pour.includes(role) ? { ...e, lu: true } : e)) })
@@ -149,7 +181,8 @@ export const useOnip = create<State>()(
           const zones = get().zones.map((x) => (x.id === zoneId ? { ...x, budgetUSD: montant } : x))
           const total = zones.filter((x) => x.campagneId === z.campagneId).reduce((a, x) => a + x.budgetUSD, 0)
           set({ zones, campagnes: get().campagnes.map((c) => (c.id === z.campagneId ? { ...c, budgetUSD: total } : c)) })
-          push({ action: `Budget du quartier ${z.nom} : ${z.budgetUSD} → ${montant} $US (frais mobile money inclus)`, cible: zoneId, lien: "/budget", pour: ["dg", "dga"] })
+          tracer({ categorie: "budget", action: `Budget du quartier ${z.nom} modifié`, cible: zoneId, avant: fmtUsd(z.budgetUSD), apres: fmtUsd(montant), lien: "/budget" })
+          push({ action: `Budget du quartier ${z.nom} : ${fmtUsd(z.budgetUSD)} → ${fmtUsd(montant)} (frais mobile money inclus)`, cible: zoneId, lien: "/budget", pour: ["dg", "dga"] })
         },
 
         transmettrePresence: (lotId, groupeId) => {
@@ -164,18 +197,22 @@ export const useOnip = create<State>()(
             attestation: { le: now, par: me().id, ...att },
             historique: note(l, `${l.statut === "rejete" ? "Lot corrigé et soumis à nouveau" : "Fin des travaux attestée"} — ${att.zoneIds.length} zone(s), ${att.fiches.length} fiche(s) de présence jointe(s)${att.note ? ` : ${att.note}` : ""}`),
           }))
-          push({ action: `Lot ${lotId} : fin des travaux attestée, fiches de présence jointes — soumis au DGA`, cible: lotId, lien: "/paie", pour: ["dga"] })
+          tracer({ categorie: "paie", action: `Lot ${lotId} attesté et soumis à la DGA Finances`, cible: lotId, apres: `${att.zoneIds.length} zone(s), ${att.fiches.length} fiche(s) de présence`, motif: att.note, lien: "/paie" })
+          push({ action: `Lot ${lotId} : fin des travaux attestée, fiches de présence jointes — soumis à la DGA Finances`, cible: lotId, lien: "/paie", pour: ["dgaf"] })
         },
         validerLot: (lotId) => {
-          patchLot(lotId, (l) => ({ statut: "valide_dga", valideLe: new Date().toISOString(), historique: note(l, "Lot validé par le DGA") }))
-          push({ action: `Lot ${lotId} validé par le DGA — montants à approuver par le DG`, cible: lotId, lien: "/paie", pour: ["dg", "superviseur"] })
+          patchLot(lotId, (l) => ({ statut: "valide_finances", valideLe: new Date().toISOString(), historique: note(l, "Lot validé par la DGA Finances") }))
+          tracer({ categorie: "paie", action: `Lot ${lotId} validé par la DGA Finances`, cible: lotId, avant: "À valider", apres: "À approuver (DG)", lien: "/paie" })
+          push({ action: `Lot ${lotId} validé par la DGA Finances — montants à approuver par le DG`, cible: lotId, lien: "/paie", pour: ["dg", "dga", "superviseur"] })
         },
         rejeterLot: (lotId, motif) => {
           patchLot(lotId, (l) => ({ statut: "rejete", motifRejet: motif, historique: note(l, `Renvoyé au superviseur : ${motif}`) }))
+          tracer({ categorie: "paie", action: `Lot ${lotId} renvoyé au superviseur`, cible: lotId, avant: "À valider", apres: "Renvoyé pour correction", motif, lien: "/paie" })
           push({ action: `Lot ${lotId} renvoyé au superviseur : ${motif}`, cible: lotId, lien: "/paie", pour: ["superviseur"] })
         },
         approuverLot: (lotId) => {
           patchLot(lotId, (l) => ({ statut: "approuve_dg", approuveLe: new Date().toISOString(), historique: note(l, "Montants approuvés par le DG") }))
+          tracer({ categorie: "paie", action: `Lot ${lotId} : montants approuvés par le DG`, cible: lotId, avant: "À approuver", apres: "À payer (hors plateforme)", lien: "/paie" })
           push({ action: `Lot ${lotId} : montants approuvés par le DG — paiement à exécuter hors plateforme puis à confirmer`, cible: lotId, lien: "/paie", pour: ["dga", "dgaf", "superviseur"] })
         },
         confirmerPaiements: (lotId, { reference, echecs, motif }) => {
@@ -192,12 +229,14 @@ export const useOnip = create<State>()(
           })
           set({ paiements })
           patchLot(lotId, (l) => ({ statut: "decaisse", decaisseLe: done, historique: note(l, `Paiements confirmés (réf. ${reference}) : ${n} payé(s)${ko.size ? `, ${ko.size} en échec` : ""}`) }))
-          push({ action: `Paiements du lot ${lotId} confirmés : ${n} payé(s), ${Math.round(montant).toLocaleString("fr-FR")} $US (réf. ${reference})${ko.size ? ` — ${ko.size} en échec` : ""}`, cible: lotId, lien: "/paie", pour: ["dg", "dga", "superviseur", "chef_equipe", "agent"] })
+          tracer({ categorie: "paie", action: `Paiements du lot ${lotId} confirmés`, cible: lotId, apres: `${n} payé(s), ${fmtUsd(montant, true)} — réf. ${reference}${ko.size ? ` ; ${ko.size} en échec` : ""}`, motif: ko.size ? motif : undefined, lien: "/paie" })
+          push({ action: `Paiements du lot ${lotId} confirmés : ${n} payé(s), ${fmtUsd(montant)} (réf. ${reference})${ko.size ? ` — ${ko.size} en échec` : ""}`, cible: lotId, lien: "/paie", pour: ["dg", "dga", "superviseur", "chef_equipe", "agent"] })
         },
         relancerPaiement: (id) => {
           const p = get().paiements.find((x) => x.id === id)
           if (!p) return
           set({ paiements: get().paiements.map((x) => (x.id === id ? { ...x, statut: "paye", motifEchec: undefined, payeLe: new Date().toISOString(), reference: ref("REP-", 6) } : x)) })
+          tracer({ categorie: "paie", action: `Paiement ${id} repris et confirmé`, cible: id, avant: `Échec : ${p.motifEchec ?? "—"}`, apres: `Payé (${fmtUsd(p.net, true)})`, lien: "/paie" })
           push({ action: `Paiement ${id} repris et confirmé`, cible: id, lien: "/paie", pour: ["dg", "superviseur"] })
         },
         relancerEchecs: (campagneId) => {
@@ -205,6 +244,7 @@ export const useOnip = create<State>()(
           if (!ids.length) return 0
           const now = new Date().toISOString()
           set({ paiements: get().paiements.map((x) => (ids.includes(x.id) ? { ...x, statut: "paye", motifEchec: undefined, payeLe: now, reference: ref("REP-", 6) } : x)) })
+          tracer({ categorie: "paie", action: `${ids.length} paiement(s) en échec repris et confirmé(s)`, cible: campagneId ?? "toutes campagnes", apres: ids.join(", ").slice(0, 300), lien: "/paie" })
           push({ action: `${ids.length} paiement(s) en échec repris et confirmé(s)`, cible: "paie", lien: "/paie", pour: ["dg", "superviseur"] })
           return ids.length
         },
@@ -238,6 +278,7 @@ export const useOnip = create<State>()(
             }
           }
           set({ agents })
+          tracer({ categorie: "registre", action: `Import du registre « ${fichier} »`, cible: "registre", apres: `${ajoutes} ajouté(s), ${maj} mis à jour`, lien: "/registre" })
           push({ action: `Import du registre « ${fichier} » : ${ajoutes} agent(s) ajouté(s), ${maj} mis à jour`, cible: "registre", lien: "/registre", pour: ["dg", "dgaf", "superviseur"] })
           return { ajoutes, maj }
         },
@@ -279,6 +320,7 @@ export const useOnip = create<State>()(
               return x ? { ...ag, campagneId: x.campagneId, groupeId: x.groupeId, zoneId: x.zoneId, fonction: x.fonction, categorieId: x.categorieId, statut: "actif", tablette: ag.tablette === "—" ? `TAB-${c.code.slice(4)}-${ag.id.slice(3)}` : ag.tablette } : ag
             }),
           })
+          if (ok.length) tracer({ categorie: "affectations", action: `${ok.length} agent(s) affecté(s) à ${c.code} — ${z.nom}`, cible: c.id, apres: `${ok.join(", ").slice(0, 300)} · du ${new Date(a.debut).toLocaleDateString("fr-FR")} au ${new Date(a.fin).toLocaleDateString("fr-FR")}`, lien: `/campagnes/${c.id}` })
           if (ok.length) push({ action: `${ok.length} agent(s) du registre affecté(s) à ${c.code} — quartier ${z.nom}`, cible: c.id, lien: `/campagnes/${c.id}`, pour: ["dg", "dga", "dgaf", "superviseur"] })
           return { ok, bloques }
         },
@@ -294,6 +336,7 @@ export const useOnip = create<State>()(
           })
           const ag = get().agents.find((a) => a.id === x.agentId)
           const c = get().campagnes.find((a) => a.id === x.campagneId)
+          tracer({ categorie: "affectations", action: `Affectation ${affId} de ${ag?.prenom} ${ag?.nom} ${statut === "cloturee" ? "clôturée" : "suspendue"}`, cible: x.agentId, avant: "Active", apres: statut === "cloturee" ? "Clôturée" : "Suspendue", motif, lien: `/agents/${x.agentId}` })
           push({ action: `Affectation de ${ag?.prenom} ${ag?.nom} (${c?.code}) ${statut === "cloturee" ? "clôturée" : "suspendue"}${motif ? ` : ${motif}` : ""}`, cible: x.agentId, lien: `/agents/${x.agentId}`, pour: ["dga", "superviseur"] })
         },
         setAgentStatut: (agentId, statut) => {
@@ -309,6 +352,7 @@ export const useOnip = create<State>()(
               affectations = affs.map((x) => (x.id === sus.id ? { ...x, statut: "active", closLe: undefined } : x))
           }
           set({ affectations, agents: get().agents.map((x) => (x.id === agentId ? { ...x, statut } : x)) })
+          if (a && a.statut !== statut) tracer({ categorie: "registre", action: `Statut de ${a.prenom} ${a.nom} modifié`, cible: agentId, avant: a.statut, apres: statut, lien: `/agents/${agentId}` })
           if (a) push({ action: `Statut de ${a.prenom} ${a.nom} : ${statut}`, cible: agentId, lien: `/agents/${agentId}`, pour: ["dga", "superviseur"] })
         },
         setAgentBareme: (agentId, categorieId) => {
@@ -318,9 +362,16 @@ export const useOnip = create<State>()(
             agents: get().agents.map((x) => (x.id === agentId ? { ...x, categorieId } : x)),
             affectations: get().affectations.map((x) => (x.agentId === agentId && x.statut === "active" ? { ...x, categorieId } : x)),
           })
+          if (a && cat) tracer({ categorie: "baremes", action: `Barème de ${a.prenom} ${a.nom} modifié`, cible: agentId, avant: get().categories.find((x) => x.id === a.categorieId)?.code ?? a.categorieId, apres: cat.code, lien: `/agents/${agentId}` })
           if (a && cat) push({ action: `Barème de ${a.prenom} ${a.nom} : ${cat.code} — ${cat.libelle}`, cible: agentId, lien: `/agents/${agentId}`, pour: ["dga", "dgaf"] })
         },
         setAgentIdentite: (agentId, patch) => {
+          const prev = get().agents.find((x) => x.id === agentId)
+          // Le numéro mobile money détermine où l’agent est payé : tout changement est tracé avec l’ancienne valeur.
+          if (prev) {
+            const champs = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => k !== "photo" && patch[k] !== prev[k])
+            if (champs.length) tracer({ categorie: "registre", action: `Identification de ${prev.prenom} ${prev.nom} modifiée (${champs.join(", ")})`, cible: agentId, avant: champs.map((k) => `${k} : ${prev[k] ?? "—"}`).join(" ; "), apres: champs.map((k) => `${k} : ${patch[k] ?? "—"}`).join(" ; "), lien: `/agents/${agentId}` })
+          }
           set({ agents: get().agents.map((x) => (x.id === agentId ? { ...x, ...patch } : x)) })
           const a = get().agents.find((x) => x.id === agentId)
           if (a) push({ action: `Identification de ${a.prenom} ${a.nom} complétée (${Object.keys(patch).join(", ")})`, cible: agentId, lien: `/agents/${agentId}`, pour: ["dga"] })
@@ -330,6 +381,7 @@ export const useOnip = create<State>()(
           if (!g || g.superviseurId === superviseurId) return
           const c = get().campagnes.find((x) => x.id === g.campagneId)
           set({ groupes: get().groupes.map((x) => (x.id === groupeId ? { ...x, superviseurId } : x)) })
+          tracer({ categorie: "habilitations", action: `${g.nom} (${c?.code ?? g.campagneId}) : superviseur changé`, cible: groupeId, avant: SUPERVISEURS[g.superviseurId] ?? g.superviseurId, apres: SUPERVISEURS[superviseurId] ?? superviseurId, lien: "/groupes" })
           push({ action: `${g.nom} (${c?.code ?? g.campagneId}) confiée à ${SUPERVISEURS[superviseurId] ?? superviseurId}`, cible: groupeId, lien: "/groupes", pour: ["dg", "dga", "superviseur"] })
         },
         creerCampagne: (c, quartiers) => {
@@ -350,12 +402,14 @@ export const useOnip = create<State>()(
             zones: [...get().zones, ...zones],
             groupes: [...get().groupes, ...gIds.map((g, i) => ({ id: g, nom: `Équipe ${"ABC"[i]}`, campagneId: id, superviseurId: c.superviseurId }))],
           })
-          push({ action: `Campagne ${c.code} — ${c.nom} créée (${quartiers.length} quartiers, budget ${budgetUSD.toLocaleString("fr-FR")} $US)`, cible: id, lien: `/campagnes/${id}`, pour: ["dg", "dgaf", "superviseur"] })
+          tracer({ categorie: "campagnes", action: `Campagne ${c.code} — ${c.nom} créée`, cible: id, apres: `${quartiers.length} quartiers · budget ${fmtUsd(budgetUSD)}`, lien: `/campagnes/${id}` })
+          push({ action: `Campagne ${c.code} — ${c.nom} créée (${quartiers.length} quartiers, budget ${fmtUsd(budgetUSD)})`, cible: id, lien: `/campagnes/${id}`, pour: ["dg", "dgaf", "superviseur"] })
           return id
         },
         setBareme: (catId, montant) => {
           const cat = get().categories.find((x) => x.id === catId)
           set({ categories: get().categories.map((x) => (x.id === catId ? { ...x, montantUSD: montant } : x)) })
+          if (cat && cat.montantUSD !== montant) tracer({ categorie: "baremes", action: `Barème ${cat.code} (${cat.libelle}) modifié`, cible: catId, avant: fmtUsd(cat.montantUSD, cat.montantUSD % 1 !== 0), apres: fmtUsd(montant, montant % 1 !== 0), lien: "/baremes" })
           if (cat) push({ action: `Barème ${cat.code} (${cat.libelle}) : ${cat.montantUSD} → ${montant} $US`, cible: catId, lien: "/baremes", pour: ["dg", "dga"] })
         },
         signalerAnomalie: (paiementId, texte) => {
@@ -395,13 +449,17 @@ export const useOnip = create<State>()(
     {
       name: "onip-pilotage-demo-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 6,
+      version: 8,
       migrate: (persisted, version) => {
         let s = persisted as State
-        // v4 : registre central, affectations, budgets par quartier, nouveau circuit de paie, formulaires papier.
+        // v8 : validation des lots par la DGA Finances, journal d’audit, devise et taux de change.
         // Données de démonstration régénérées ; préférences (profil, carte, menu) conservées.
-        if (version < 6 && s) s = { ...s, ...createSeed(), enAttente: [], derniereSynchro: new Date().toISOString() }
+        if (version < 8 && s) s = { ...s, ...createSeed(), enAttente: [], derniereSynchro: new Date().toISOString(), devise: s.devise ?? "USD", tauxCDF: TAUX_CDF_DEFAUT }
         return s
+      },
+      // La devise et le taux mémorisés s’appliquent dès le chargement.
+      onRehydrateStorage: () => (s) => {
+        if (s) appliquerDevise(s.devise ?? "USD", s.tauxCDF ?? TAUX_CDF_DEFAUT)
       },
     }
   )

@@ -1,13 +1,15 @@
 "use client"
 
 import { Fragment, useMemo, useState } from "react"
-import { AlertTriangle, ChevronDown, ChevronRight, CircleDollarSign, Landmark, Pencil, PiggyBank, Users, Wallet } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronRight, CircleDollarSign, Landmark, Pencil, PiggyBank, Users, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { useOnip } from "@/lib/store"
 import { can, useScope } from "@/lib/scope"
 import { budgetZones, type LigneBudget } from "@/lib/metrics"
 import { CAMPAGNE_STATUT, TAUX_FRAIS_MM } from "@/lib/referentiels"
-import { num, pct, usd } from "@/lib/format"
+import { num, pct, fmtMontant } from "@/lib/format"
 import type { Campagne, Zone } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -24,6 +26,14 @@ export default function View() {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [edit, setEdit] = useState<{ id: string; v: string } | null>(null)
   const editable = can(user, "allouerBudget")
+  const router = useRouter()
+  /** Tableau de bord filtré sur la campagne (et le quartier) concernés. */
+  const versDashboard = (campagneId: string, zoneId?: string) => `/tableau-de-bord?campagne=${campagneId}${zoneId ? `&zone=${zoneId}` : ""}`
+  /** Campagne représentant une commune : celle filtrée, sinon la campagne en cours, sinon la plus récente. */
+  const campagneDe = (qz: Zone[]) => {
+    const cs = [...new Set(qz.map((z) => z.campagneId))].map((id) => campagnes.find((c) => c.id === id)).filter((c): c is Campagne => !!c)
+    return (cs.find((c) => c.id === camp) ?? cs.find((c) => c.statut === "en_cours") ?? cs.sort((a, b) => b.debut.localeCompare(a.debut))[0])?.id
+  }
 
   const communeOf = (c?: Campagne) => c?.commune ?? c?.entite ?? "—"
   const shown = campagnes.filter((c) => camp === "all" || c.id === camp)
@@ -85,10 +95,10 @@ export default function View() {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Kpi icon={Landmark} label="Budget alloué" value={total.budget} format={usd} hint={`${communes.length} commune(s) · ${zs.length} quartier(s)`} accent="bg-brand-navy" />
-        <Kpi icon={Users} label="Coût prévisionnel des agents" value={total.prevision} format={usd} hint={`${pct(total.budget ? total.prevision / total.budget : 0)} du budget · ${num(total.agents)} agent(s)`} accent="bg-brand-azure" />
-        <Kpi icon={Wallet} label="Montant payé" value={total.paye} format={usd} hint={`dont ${usd(total.frais)} de frais mobile money`} accent="bg-emerald-600" />
-        <Kpi icon={PiggyBank} label="Solde disponible" value={total.solde} format={usd} hint={`${pct(total.budget ? total.solde / total.budget : 0)} du budget restant`} accent={total.solde < 0 ? "bg-brand-red" : "bg-amber-500"} />
+        <Kpi icon={Landmark} label="Budget alloué" value={total.budget} format={fmtMontant} hint={`${communes.length} commune(s) · ${zs.length} quartier(s)`} accent="bg-brand-navy" />
+        <Kpi icon={Users} label="Coût prévisionnel des agents" value={total.prevision} format={fmtMontant} hint={`${pct(total.budget ? total.prevision / total.budget : 0)} du budget · ${num(total.agents)} agent(s)`} accent="bg-brand-azure" />
+        <Kpi icon={Wallet} label="Montant payé" value={total.paye} format={fmtMontant} hint={`dont ${fmtMontant(total.frais)} de frais mobile money`} accent="bg-emerald-600" />
+        <Kpi icon={PiggyBank} label="Solde disponible" value={total.solde} format={fmtMontant} hint={`${pct(total.budget ? total.solde / total.budget : 0)} du budget restant`} accent={total.solde < 0 ? "bg-brand-red" : "bg-amber-500"} />
       </div>
 
       {depassements.length > 0 && (
@@ -101,7 +111,7 @@ export default function View() {
         </div>
       )}
 
-      <Panel className="mt-6" title="Détail par commune et par quartier" subtitle="Cliquez une commune pour afficher ses quartiers">
+      <Panel className="mt-6" title="Détail par commune et par quartier" subtitle="Cliquez une ligne de commune pour afficher ses quartiers ; cliquez un nom de commune ou un quartier pour ouvrir le tableau de bord filtré">
         {communes.length === 0 ? (
           <Empty icon={CircleDollarSign} title="Aucune donnée" text="Aucun quartier dans ce périmètre." />
         ) : (
@@ -126,7 +136,19 @@ export default function View() {
                         <td className="px-5 py-2.5">
                           <span className="flex items-center gap-2">
                             {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                            {c.nom}
+                            {campagneDe(c.zones) ? (
+                              <Link
+                                href={versDashboard(campagneDe(c.zones)!)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="group/lien inline-flex items-center gap-1 underline-offset-4 hover:text-brand-azure hover:underline"
+                                title={`Ouvrir le tableau de bord filtré sur ${c.nom}`}
+                              >
+                                {c.nom}
+                                <ArrowUpRight className="size-3.5 text-muted-foreground group-hover/lien:text-brand-azure" />
+                              </Link>
+                            ) : (
+                              c.nom
+                            )}
                             <span className="text-[11px] font-normal text-muted-foreground">{c.zones.length} quartier(s)</span>
                           </span>
                         </td>
@@ -136,13 +158,21 @@ export default function View() {
                         c.zones.map((z) => {
                           const l = budgetZones([z], affectations, paiements, categories)
                           return (
-                            <tr key={z.id} className="border-b text-xs last:border-0 hover:bg-muted/30">
+                            <tr
+                              key={z.id}
+                              className="cursor-pointer border-b text-xs last:border-0 hover:bg-brand-azure/5"
+                              title={`Ouvrir le tableau de bord sur le quartier ${z.nom}`}
+                              onClick={() => router.push(versDashboard(z.campagneId, z.id))}
+                            >
                               <td className="py-2 pr-2 pl-9 md:pl-12">
-                                {z.nom}
+                                <Link href={versDashboard(z.campagneId, z.id)} onClick={(e) => e.stopPropagation()} className="font-medium underline-offset-4 hover:text-brand-azure hover:underline">
+                                  {z.nom}
+                                </Link>
                                 {camp === "all" && <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">{camps(z)?.code}</span>}
                                 <span className="ml-1.5 text-[10px] text-muted-foreground">· {l.agents} agent(s)</span>
                               </td>
-                              <td className="text-right font-mono">
+                              {/* La saisie du budget ne doit pas ouvrir le tableau de bord. */}
+                              <td className="text-right font-mono" onClick={(e) => e.stopPropagation()}>
                                 {edit?.id === z.id ? (
                                   <form
                                     className="flex justify-end gap-1"
@@ -151,16 +181,17 @@ export default function View() {
                                       const v = Number(edit.v.replace(/\s/g, ""))
                                       if (!Number.isFinite(v) || v < 0) return toast.error("Montant invalide")
                                       setBudget(z.id, Math.round(v))
-                                      toast.success(`Budget de ${z.nom} : ${usd(v)}`)
+                                      toast.success(`Budget de ${z.nom} : ${fmtMontant(v)}`)
                                       setEdit(null)
                                     }}
                                   >
                                     <Input autoFocus value={edit.v} onChange={(e) => setEdit({ id: z.id, v: e.target.value })} className="h-7 w-24 text-right text-xs" inputMode="numeric" />
+                                    <span className="self-center text-[10px] text-muted-foreground" title="Saisie en dollars, devise de référence">$US</span>
                                     <Button size="sm" className="h-7 px-2 text-xs" type="submit">OK</Button>
                                   </form>
                                 ) : (
                                   <span className="inline-flex items-center gap-1">
-                                    {usd(l.budget)}
+                                    {fmtMontant(l.budget)}
                                     {editable && (
                                       <button className="text-muted-foreground hover:text-brand-azure" title="Modifier le budget alloué" onClick={() => setEdit({ id: z.id, v: String(z.budgetUSD) })}>
                                         <Pencil className="size-3" />
@@ -199,16 +230,16 @@ function Cells({ l, skipBudget }: { l: LigneBudget; skipBudget?: boolean }) {
   const over = l.prevision > l.budget
   return (
     <>
-      {!skipBudget && <td className="text-right font-mono">{usd(l.budget)}</td>}
+      {!skipBudget && <td className="text-right font-mono">{fmtMontant(l.budget)}</td>}
       <td className={cn("text-right font-mono", over && "text-amber-700 dark:text-amber-300")}>
         {over && <AlertTriangle className="mr-1 inline size-3" />}
-        {usd(l.prevision)}
+        {fmtMontant(l.prevision)}
       </td>
       <td className="text-right font-mono">
-        {usd(l.paye)}
-        {l.frais > 0 && <span className="block text-[10px] font-normal text-muted-foreground">dont frais {usd(l.frais, true)}</span>}
+        {fmtMontant(l.paye)}
+        {l.frais > 0 && <span className="block text-[10px] font-normal text-muted-foreground">dont frais {fmtMontant(l.frais, true)}</span>}
       </td>
-      <td className={cn("pr-4 text-right font-mono md:pr-0", l.solde < 0 ? "text-brand-red" : "text-emerald-700 dark:text-emerald-400")}>{usd(l.solde)}</td>
+      <td className={cn("pr-4 text-right font-mono md:pr-0", l.solde < 0 ? "text-brand-red" : "text-emerald-700 dark:text-emerald-400")}>{fmtMontant(l.solde)}</td>
       <td className="px-5">
         <div className="flex items-center gap-2">
           <Meter value={conso} color={conso > 1 ? "var(--brand-red)" : "var(--series-3)"} />

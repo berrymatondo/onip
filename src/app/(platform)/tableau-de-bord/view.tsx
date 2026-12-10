@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { motion } from "motion/react"
 import {
   AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CircleDollarSign, Clock3, Flag, Home, Map as MapIcon, MapPin, Phone, RefreshCw,
@@ -12,7 +13,7 @@ import { agentName, isDirection, lotAttend, useScope } from "@/lib/scope"
 import { budgetZones, campagneMetrics, isStale, payTotals, sumBy, zoneCounts } from "@/lib/metrics"
 import { GeoZoneMap } from "@/components/platform/geo-map"
 import { CANAUX, canalDetail, FONCTIONS, ROLES, SUPERVISEURS, ZONE_STATUT, ZONE_ORDER } from "@/lib/referentiels"
-import { cdf, fmtDate, fromNow, num, pct, usd } from "@/lib/format"
+import { fmtEquivalent, fmtDate, fromNow, num, pct, fmtMontant } from "@/lib/format"
 import type { Zone } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -51,9 +52,16 @@ function StaffDashboard() {
   const evenements = useOnip((s) => s.evenements)
   const showMap = useOnip((s) => s.showMap)
   const toggleMap = useOnip((s) => s.toggleMap)
-  const [zoneSel, setZoneSel] = useState<string | undefined>()
+  // Lien profond (ex. depuis le suivi budgétaire) : ?campagne=<id> filtre le tableau de bord, &zone=<id> met le quartier en évidence sur la carte.
+  const sp = useSearchParams()
+  const pCamp = sp.get("campagne")
+  const pZone = sp.get("zone")
+  const [zoneSel, setZoneSel] = useState<string | undefined>(() => (pZone && zones.some((z) => z.id === pZone) ? pZone : undefined))
   const now = useNow()
-  const [sel, setSel] = useState<string>("all")
+  const [sel, setSel] = useState<string>(() => (pCamp && campagnes.some((c) => c.id === pCamp) ? pCamp : "all"))
+  useEffect(() => {
+    if (pZone) document.getElementById("carte-zones")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }, [pZone])
   const cIds = useMemo(() => new Set(sel === "all" ? campagnes.map((c) => c.id) : [sel]), [sel, campagnes])
   const fz = zones.filter((z) => cIds.has(z.campagneId))
   const fa = agents.filter((a) => cIds.has(a.campagneId))
@@ -95,7 +103,7 @@ function StaffDashboard() {
       >
         {ROLES[user.role].label} — {isDir ? "vue nationale de la campagne d’adressage." : user.role === "chef_equipe" ? "votre équipe sur le terrain." : `${campagnes.length} campagne(s) sous votre supervision.`}{" "}
         <span className="font-semibold text-sky-300">{counts.en_cours} zone{counts.en_cours > 1 ? "s" : ""} en cours</span>,{" "}
-        {terrain.length} agents sur le terrain et <span className="font-semibold text-brand-gold">{usd(pay.reste)}</span> restant à payer.
+        {terrain.length} agents sur le terrain et <span className="font-semibold text-brand-gold">{fmtMontant(pay.reste)}</span> restant à payer.
       </Hero>
 
       {/* Vue par campagne */}
@@ -103,7 +111,10 @@ function StaffDashboard() {
         {[{ id: "all", label: isDir ? "Toutes les campagnes" : user.role === "chef_equipe" ? "Mon équipe" : "Mes campagnes", color: "var(--brand-navy)" }, ...campagnes.map((c) => ({ id: c.id, label: c.nom, color: c.couleur }))].map((c) => (
           <button
             key={c.id}
-            onClick={() => setSel(c.id)}
+            onClick={() => {
+              setSel(c.id)
+              setZoneSel(undefined)
+            }}
             className={cn(
               "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all",
               sel === c.id ? "border-transparent bg-brand-navy text-white shadow-md dark:bg-sky-400 dark:text-brand-deep" : "bg-card hover:border-brand-azure/40"
@@ -122,12 +133,12 @@ function StaffDashboard() {
         {user.role === "chef_equipe" ? (
           <Kpi icon={ScanLine} label="Fiches à valider" value={aValider} hint="Ménages recensés par l’équipe (saisie ou papier)" accent="bg-amber-500" href="/formulaires" />
         ) : (
-          <Kpi icon={PiggyBank} label="Solde budgétaire" value={budget.solde} format={usd} hint={<>Budget {usd(budget.budget)} · payé {usd(budget.paye)} · prévu {usd(budget.prevision)}</>} accent="bg-emerald-600" href="/budget" />
+          <Kpi icon={PiggyBank} label="Solde budgétaire" value={budget.solde} format={fmtMontant} hint={<>Budget {fmtMontant(budget.budget)} · payé {fmtMontant(budget.paye)} · prévu {fmtMontant(budget.prevision)}</>} accent="bg-emerald-600" href="/budget" />
         )}
       </div>
 
+      <div id="carte-zones" className="mt-6 scroll-mt-20">
       <Panel
-        className="mt-6"
         title={selCamp ? `Carte des zones · ${selCamp.code} — ${selCamp.nom}` : "Carte des zones"}
         subtitle={selCamp ? "Carte et indicateurs filtrés sur la campagne sélectionnée" : "Toutes les zones du périmètre — sélectionnez une campagne ci-dessus pour filtrer la carte et les indicateurs"}
         actions={
@@ -150,6 +161,7 @@ function StaffDashboard() {
           <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Mode économe : sélectionnez une campagne pour afficher son schéma de zones.</p>
         )}
       </Panel>
+      </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Panel title="Activité d’adressage" subtitle="Ménages recensés par jour (fiches synchronisées depuis les tablettes)" className="xl:col-span-2">
@@ -250,8 +262,8 @@ function StaffDashboard() {
                         </div>
                       </td>
                       <td className="text-right font-mono">{m.actifs}</td>
-                      <td className="text-right font-mono">{usd(m.pay.paye)}</td>
-                      <td className="px-5 text-right font-mono font-semibold">{m.pay.reste ? <span className="text-amber-700 dark:text-amber-300">{usd(m.pay.reste)}</span> : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="text-right font-mono">{fmtMontant(m.pay.paye)}</td>
+                      <td className="px-5 text-right font-mono font-semibold">{m.pay.reste ? <span className="text-amber-700 dark:text-amber-300">{fmtMontant(m.pay.reste)}</span> : <span className="text-muted-foreground">—</span>}</td>
                     </tr>
                   )
                 })}
@@ -275,15 +287,15 @@ function StaffDashboard() {
             <dl className="space-y-2 text-xs">
               <div>
                 <dt className="text-muted-foreground">Masse totale</dt>
-                <dd className="font-mono text-sm font-semibold">{usd(pay.total)}</dd>
+                <dd className="font-mono text-sm font-semibold">{fmtMontant(pay.total)}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">En attente de validation</dt>
-                <dd className="font-mono text-sm font-semibold">{usd(pay.attente)}</dd>
+                <dd className="font-mono text-sm font-semibold">{fmtMontant(pay.attente)}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">En échec ({pay.nEchec})</dt>
-                <dd className="font-mono text-sm font-semibold text-brand-red">{usd(pay.echec)}</dd>
+                <dd className="font-mono text-sm font-semibold text-brand-red">{fmtMontant(pay.echec)}</dd>
               </div>
             </dl>
           </div>
@@ -317,7 +329,7 @@ function StaffDashboard() {
                       <div className="text-[11px] text-muted-foreground">{l.periode}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-mono text-sm font-semibold">{usd(total)}</div>
+                      <div className="font-mono text-sm font-semibold">{fmtMontant(total)}</div>
                       <LotBadge s={l.statut} />
                     </div>
                   </Link>
@@ -329,7 +341,7 @@ function StaffDashboard() {
         <Panel title="Points de vigilance" subtitle="Alertes calculées en continu">
           <ul className="space-y-2.5 text-sm">
             <Alert icon={WifiOff} tone="amber" title={`${stale.length} agent(s) sans synchronisation > 24 h`} text="Tablettes à contrôler — zones peut-être hors couverture (cf. FDSU)." href="/agents?filtre=sync" />
-            <Alert icon={AlertTriangle} tone="red" title={`${echecs.length} paiement(s) en échec`} text={`${usd(pay.echec)} à reprendre par la DGA chargée des Finances (opérateurs, banques ou caisse).`} href="/paie?statut=echec" />
+            <Alert icon={AlertTriangle} tone="red" title={`${echecs.length} paiement(s) en échec`} text={`${fmtMontant(pay.echec)} à reprendre par la DGA chargée des Finances (opérateurs, banques ou caisse).`} href="/paie?statut=echec" />
             <Alert
               icon={Clock3}
               tone="blue"
@@ -424,8 +436,8 @@ function AgentDashboard() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={FileCheck2} label="Fiches validées" value={me.fiches} hint="Fiches d’adressage et composition du ménage" accent="bg-brand-navy" format={num} />
         <Kpi icon={CalendarDays} label="Jours prestés" value={me.joursPrestes} hint={`Depuis le ${fmtDate(c.debut)}`} accent="bg-brand-azure" />
-        <Kpi icon={CircleDollarSign} label="Total perçu" value={pay.paye} format={(n) => usd(n, true)} hint={cdf(pay.paye)} accent="bg-emerald-600" />
-        <Kpi icon={Hourglass} label="En attente de paiement" value={pay.reste} format={(n) => usd(n, true)} hint={pay.nEchec ? `${pay.nEchec} paiement(s) à relancer` : "Lot en cours de validation"} accent="bg-amber-500" />
+        <Kpi icon={CircleDollarSign} label="Total perçu" value={pay.paye} format={(n) => fmtMontant(n, true)} hint={fmtEquivalent(pay.paye)} accent="bg-emerald-600" />
+        <Kpi icon={Hourglass} label="En attente de paiement" value={pay.reste} format={(n) => fmtMontant(n, true)} hint={pay.nEchec ? `${pay.nEchec} paiement(s) à relancer` : "Lot en cours de validation"} accent="bg-amber-500" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -505,7 +517,7 @@ function AgentDashboard() {
                 <div className="text-[11px] text-muted-foreground">{p.reference ? `Réf. ${p.reference} · ${fmtDate(p.payeLe!, "d MMM HH:mm")}` : p.motifEchec ?? "En cours de validation"}</div>
               </div>
               <PaiementBadge s={p.statut} />
-              <span className="w-24 text-right font-mono font-semibold">{usd(p.net, true)}</span>
+              <span className="w-24 text-right font-mono font-semibold">{fmtMontant(p.net, true)}</span>
             </div>
           ))}
         </div>

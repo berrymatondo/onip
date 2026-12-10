@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { can, useScope } from "@/lib/scope"
 import { campagneMetrics } from "@/lib/metrics"
 import { CAMPAGNE_STATUT, PROVINCES, SUPERVISEURS } from "@/lib/referentiels"
-import { compactUsd, daysBetween, fmtDate, num, pct, usd } from "@/lib/format"
+import { fmtCompact, daysBetween, fmtDate, num, pct, fmtMontant } from "@/lib/format"
 import type { Campagne, CampagneStatut, Niveau } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -60,7 +60,7 @@ function NewCampagne() {
       },
       quartiers.map((q) => ({ nom: q, budgetUSD: b }))
     )
-    toast.success(`Campagne ${code} créée`, { description: `${quartiers.length} quartier(s) en préparation · budget ${usd(b * quartiers.length)}` })
+    toast.success(`Campagne ${code} créée`, { description: `${quartiers.length} quartier(s) en préparation · budget ${fmtMontant(b * quartiers.length)}` })
     setOpen(false)
     router.push(`/campagnes/${id}`)
   }
@@ -178,7 +178,7 @@ function NewCampagne() {
           </div>
         </div>
         <DialogFooter>
-          <span className="mr-auto self-center text-xs text-muted-foreground">Budget total : <b className="font-mono text-foreground">{usd((Number(f.budgetQuartier) || 0) * (kin ? sel.size : f.quartiers.split(/[,\n]/).filter((x) => x.trim()).length))}</b></span>
+          <span className="mr-auto self-center text-xs text-muted-foreground">Budget total : <b className="font-mono text-foreground">{fmtMontant((Number(f.budgetQuartier) || 0) * (kin ? sel.size : f.quartiers.split(/[,\n]/).filter((x) => x.trim()).length))}</b></span>
           <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
           <Button onClick={submit} disabled={!!active || (cloturees.length > 0 && !confirmeCloturee)}>Créer la campagne</Button>
         </DialogFooter>
@@ -295,8 +295,8 @@ function CampagneCard({ c, m, i }: { c: Campagne; m: ReturnType<typeof campagneM
           </div>
           <div>
             <Wallet className="mb-1 size-3.5 text-muted-foreground" />
-            <div className="font-heading text-base font-bold">{compactUsd(m.pay.paye)}</div>
-            <div className="text-muted-foreground">{m.pay.reste ? `${usd(m.pay.reste)} à payer` : "à jour"}</div>
+            <div className="font-heading text-base font-bold">{fmtCompact(m.pay.paye)}</div>
+            <div className="text-muted-foreground">{m.pay.reste ? `${fmtMontant(m.pay.reste)} à payer` : "à jour"}</div>
           </div>
         </div>
 

@@ -155,8 +155,8 @@ export interface CategoriePaiement {
   description: string
 }
 
-/** brouillon → soumis (superviseur) → valide_dga (DGA) → approuve_dg (DG) → decaisse (paiement confirmé). */
-export type LotStatut = "brouillon" | "soumis" | "valide_dga" | "approuve_dg" | "decaisse" | "rejete"
+/** brouillon → soumis (superviseur) → valide_finances (DGA Finances) → approuve_dg (DG) → decaisse (paiement confirmé). */
+export type LotStatut = "brouillon" | "soumis" | "valide_finances" | "approuve_dg" | "decaisse" | "rejete"
 export type PaiementStatut = "en_attente" | "paye" | "echec"
 
 export interface Paiement {
@@ -219,6 +219,28 @@ export interface Evenement {
   lien?: string
   pour: Role[]
   lu?: boolean
+}
+
+/** Domaine d’un changement important tracé dans le journal d’audit. */
+export type AuditCategorie = "parametres" | "paie" | "budget" | "baremes" | "registre" | "affectations" | "campagnes" | "habilitations"
+
+/**
+ * Entrée du journal d’audit : changement important, horodaté et attribué, avec la valeur avant/après.
+ * Le journal est en ajout seul (aucune modification ni suppression depuis l’interface).
+ */
+export interface AuditEntry {
+  id: string
+  at: string
+  acteurId: string
+  role: Role
+  categorie: AuditCategorie
+  action: string
+  /** Objet concerné (id de lot, de quartier, de barème, matricule…). */
+  cible: string
+  avant?: string
+  apres?: string
+  motif?: string
+  lien?: string
 }
 
 export interface Activite {

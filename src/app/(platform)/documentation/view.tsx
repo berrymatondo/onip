@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import {
   ArrowRight, BookOpen, Check, ChevronRight, Compass, FileDown, Flag, HelpCircle, History, Info, Keyboard, Layers, LayoutDashboard, Lightbulb,
-  Map as MapIcon, Minus, Network, Printer, Route, Scale, Search, ShieldCheck, UserRound, Users, UsersRound, Wallet, Smartphone, Landmark, Banknote,
+  Map as MapIcon, Minus, Network, Printer, Route, Scale, Search, ShieldCheck, UserRound, Users, UsersRound, Wallet, Settings, Smartphone, Landmark, Banknote,
 } from "lucide-react"
 import { useCurrentUser } from "@/lib/store"
 import { CAN, DIRECTION, STAFF } from "@/lib/scope"
@@ -43,7 +43,7 @@ const ROLE_DETAIL: Record<Role, { missions: string[]; pages: string[] }> = {
   dg: {
     missions: [
       "Suit l’avancement national et le suivi budgétaire de toutes les campagnes ; filtre la carte et les indicateurs par campagne.",
-      "Reçoit les lots validés par le DGA et approuve les montants à payer. Ne crée pas de campagne.",
+      "Reçoit les lots validés par la DGA Finances et approuve les montants à payer. Ne crée pas de campagne.",
       "Consulte les barèmes, le registre des agents, le journal d’activité et l’état des interconnexions.",
       "Exporte les rapports pour le comité directeur et les partenaires.",
     ],
@@ -71,7 +71,7 @@ const ROLE_DETAIL: Record<Role, { missions: string[]; pages: string[] }> = {
     missions: [
       "Ne voit que les groupes qu’il pilote, leurs agents, leurs zones et leurs paiements.",
       "Affecte les agents du registre à ses campagnes, les retire ou les réaffecte (clôture ou suspension avant réaffectation).",
-      "Atteste la fin des travaux dans les zones, joint les fiches de présence transmises par les chefs d’équipe et soumet le lot au DGA ; corrige et resoumet un lot renvoyé.",
+      "Atteste la fin des travaux dans les zones, joint les fiches de présence transmises par les chefs d’équipe et soumet le lot à la DGA Finances ; corrige et resoumet un lot renvoyé.",
       "Met à jour le statut des zones : en préparation, en cours, terminée.",
     ],
     pages: ["Tableau de bord", "Campagnes", "Zones & avancement", "Recensement des ménages", "Registre des agents", "Agents en campagne", "Groupes & équipes", "Suivi budgétaire", "Paie & paiements", "Exports"],
@@ -108,7 +108,8 @@ const CAN_LABEL: Record<keyof typeof CAN, string> = {
   allouerBudget: "Allouer le budget des quartiers",
   transmettrePresence: "Transmettre la fiche de présence de l’équipe",
   soumettreLot: "Attester la fin des travaux et soumettre un lot",
-  validerLot: "Valider un lot (ou le renvoyer avec une note)",
+  validerLot: "Valider un lot de paie (ou le renvoyer avec une note)",
+  modifierTaux: "Modifier le taux de change CDF/USD (Paramètres)",
   approuverLot: "Approuver les montants d’un lot",
   confirmerPaiement: "Confirmer les paiements exécutés hors plateforme",
   relancer: "Reprendre un paiement en échec",
@@ -124,24 +125,25 @@ const PARCOURS: { role: Role; titre: string; etapes: { t: string; d: string; hre
     etapes: [
       { t: "Ouvrir le tableau de bord", d: "Synthèse nationale ; choisir une campagne filtre la carte et tous les indicateurs.", href: "/tableau-de-bord?as=u-dg" },
       { t: "Contrôler le budget", d: "« Suivi budgétaire » : par commune et par quartier, budget alloué, coût prévisionnel, payé et solde.", href: "/budget?as=u-dg" },
-      { t: "Approuver les montants", d: `Les lots « ${LOT_STATUT.valide_dga.label} » ont été validés par le DGA : vérifier le montant et le détail par agent, puis « Approuver les montants ».`, href: "/paie?as=u-dg" },
+      { t: "Approuver les montants", d: `Les lots « ${LOT_STATUT.valide_finances.label} » ont été validés par la DGA Finances : vérifier le montant et le détail par agent, puis « Approuver les montants ».`, href: "/paie?as=u-dg" },
       { t: "Préparer le comité directeur", d: "Exporter la synthèse de pilotage en PDF ou Excel depuis « Exports & rapports ».", href: "/exports?as=u-dg" },
     ],
   },
   {
     role: "dga",
-    titre: "Le pilotage du Directeur Général Adjoint",
+    titre: "Le pilotage du DGA Technique et opérations",
     etapes: [
       { t: "Importer le registre", d: "« Registre des agents » → « Importer (Excel / CSV) » : fichier du recrutement avec un identifiant unique par agent ; contrôle des doublons, homonymes et numéros mobile money.", href: "/registre?as=u-dga" },
       { t: "Créer une campagne", d: "« Campagnes » → « Nouvelle campagne » : choisir la commune et les quartiers dans le référentiel. Les campagnes existantes de la commune sont signalées avec leur statut ; une campagne active bloque la création.", href: "/campagnes?as=u-dga" },
       { t: "Affecter les agents", d: "Dans le registre, sélectionner les agents puis « Affecter à une campagne » : quartier, équipe, barème, dates. Une affectation active qui chevauche la période bloque l’affectation : la clôturer ou la suspendre d’abord.", href: "/registre?as=u-dga" },
-      { t: "Valider la paie", d: `Ouvrir chaque lot « ${LOT_STATUT.soumis.label} », vérifier l’attestation et les fiches de présence jointes, puis « Valider le lot » ou le renvoyer avec une note motivée.`, href: "/paie?as=u-dga" },
     ],
   },
   {
     role: "dgaf",
     titre: "Le suivi financier de la DGA chargée des Finances",
     etapes: [
+      { t: "Valider la paie", d: `Ouvrir chaque lot « ${LOT_STATUT.soumis.label} », vérifier l’attestation et les fiches de présence jointes, puis « Valider le lot » ou le renvoyer avec une note motivée.`, href: "/paie?as=u-dgaf" },
+      { t: "Fixer le taux de change", d: "« Paramètres » : saisir le nouveau taux CDF/USD et son motif (ex. taux indicatif BCC). Tous les montants affichés en francs congolais sont recalculés ; l’ancien et le nouveau taux sont inscrits au journal d’audit.", href: "/parametres?as=u-dgaf" },
       { t: "Allouer les budgets", d: "« Suivi budgétaire » : crayon sur un quartier pour ajuster son budget (frais mobile money inclus) ; la commune est consolidée.", href: "/budget?as=u-dgaf" },
       { t: "Rattacher les barèmes", d: "« Catégories & barèmes » pour les montants ; la fiche de chaque agent pour son barème.", href: "/baremes?as=u-dgaf" },
       { t: "Confirmer les paiements", d: `Après l’approbation du DG, les personnes habilitées paient hors plateforme. Sur un lot « ${LOT_STATUT.approuve_dg.label} », « Confirmer les paiements exécutés » : référence de l’ordre et éventuels échecs.`, href: "/paie?as=u-dgaf" },
@@ -154,8 +156,8 @@ const PARCOURS: { role: Role; titre: string; etapes: { t: string; d: string; hre
     etapes: [
       { t: "Consulter son tableau de bord", d: "Il ne voit que ses groupes : leurs zones, leurs agents et leurs paiements.", href: "/tableau-de-bord?as=u-sup2" },
       { t: "Mettre à jour les zones", d: "Faire passer une zone de « En préparation » à « En cours » puis « Terminée ».", href: "/zones?as=u-sup2" },
-      { t: "Attester et soumettre", d: "Sur un lot « À attester » : cocher les zones terminées, joindre les fiches de présence reçues des chefs d’équipe, attester et soumettre au DGA.", href: "/paie?as=u-sup2" },
-      { t: "Corriger un lot renvoyé", d: "Un lot « Renvoyé pour correction » affiche la note du DGA ; décrire les corrections et soumettre à nouveau." },
+      { t: "Attester et soumettre", d: "Sur un lot « À attester » : cocher les zones terminées, joindre les fiches de présence reçues des chefs d’équipe, attester et soumettre à la DGA Finances.", href: "/paie?as=u-sup2" },
+      { t: "Corriger un lot renvoyé", d: "Un lot « Renvoyé pour correction » affiche la note de la DGA Finances ; décrire les corrections et soumettre à nouveau." },
     ],
   },
   {
@@ -244,7 +246,7 @@ const PAGES: PageDoc[] = [
       "Une carte par campagne : code (ex. ADR-KIN-02), nom, entité et province, statut, répartition des zones (terminées / total), couverture des ménages, agents actifs, montant payé et reste à payer, période avec barre du temps écoulé, superviseur principal.",
     ],
     actions: [
-      "« Nouvelle campagne » (DGA) : entité, niveau (commune, ville, territoire, province), province, superviseur, dates, objectif de ménages, budget et quartiers séparés par des virgules. Le code est généré automatiquement ; la campagne est « Planifiée », chaque zone « En préparation », trois équipes (A, B, C) sont créées.",
+      "« Nouvelle campagne » (DGA Technique) : entité, niveau (commune, ville, territoire, province), province, superviseur, dates, objectif de ménages, budget et quartiers séparés par des virgules. Le code est généré automatiquement ; la campagne est « Planifiée », chaque zone « En préparation », trois équipes (A, B, C) sont créées.",
       "« Exporter » : synthèse des campagnes (zones par statut, ménages, agents, budget, payé, reste).",
       "Cliquer une carte : ouvre la fiche campagne.",
     ],
@@ -265,7 +267,7 @@ const PAGES: PageDoc[] = [
       "Onglet « Paie » : paie hebdomadaire de la campagne et liste de ses lots avec leur étape (attestation → validation DGA → visa DGA chargée des Finances → approbation DG → décaissement).",
       "Panneau latéral d’une zone : statut, couverture, ménages, adresses, équipe et agents de l’équipe, changement de statut.",
     ],
-    actions: ["Boutons « ← » et « → » sur les cartes Kanban, ou boutons du panneau de zone : changer le statut (DGA, superviseur). La Direction est notifiée.", "Exports des zones et des personnes de la campagne."],
+    actions: ["Boutons « ← » et « → » sur les cartes Kanban, ou boutons du panneau de zone : changer le statut (DGA Technique, superviseur). La Direction est notifiée.", "Exports des zones et des personnes de la campagne."],
     url: ["?zone=<id> ouvre directement le panneau d’une zone (onglet Zones)."],
     lien: "/campagnes/c-kin02",
   },
@@ -283,10 +285,10 @@ const PAGES: PageDoc[] = [
       "Carte réelle (bibliothèque libre Leaflet, fond OpenStreetMap), pour tous les profils. Direction et superviseur : toutes les zones de la campagne choisie, colorées par statut. Agent : zones de son équipe en couleur pleine avec leur nom, autres zones de la commune en pointillés.",
       "Bouton « Masquer la carte » / « Afficher la carte » : le choix est mémorisé d’une visite à l’autre et vaut aussi pour la fiche campagne.",
       "Outils de la carte : zoom (molette, + / −, pincement), recherche d’un quartier, choix du fond (plan OpenStreetMap, humanitaire, topographique — fonds libres et gratuits), recentrage, géolocalisation, plein écran (Échap pour sortir), filtres par statut dans la légende, affichage ou non des autres zones, échelle.",
-      "Clic sur une zone de la carte : fiche avec statut, couverture, ménages, adresses et date de mise à jour (et changement de statut pour le DGA et le superviseur) ; la ligne correspondante est surlignée dans le tableau.",
+      "Clic sur une zone de la carte : fiche avec statut, couverture, ménages, adresses et date de mise à jour (et changement de statut pour le DGA Technique et le superviseur) ; la ligne correspondante est surlignée dans le tableau.",
       "Clic sur le nom d’une zone dans le tableau : la page remonte à la carte, qui bascule sur la bonne campagne et se centre sur la zone.",
     ],
-    actions: ["Liste déroulante de statut sur chaque ligne (DGA, superviseur).", "« Exporter » : avancement des zones (Direction, superviseur)."],
+    actions: ["Liste déroulante de statut sur chaque ligne (DGA Technique, superviseur).", "« Exporter » : avancement des zones (Direction, superviseur)."],
     url: ["?statut=preparation | en_cours | terminee pré-filtre la liste."],
     lien: "/zones",
   },
@@ -302,7 +304,7 @@ const PAGES: PageDoc[] = [
       "Tableau : agent et matricule, fonction, campagne et équipe, mode de règlement (opérateur mobile money, banque ou caisse) et téléphone, fiches validées, dernière synchronisation de la tablette, statut ; chaque ligne ouvre la fiche de l’agent.",
     ],
     actions: [
-      "« Enregistrer un agent » (DGA, superviseur) : prénom, postnom, nom, sexe, téléphone, opérateur mobile, mode de règlement (mobile money, virement bancaire avec banque et numéro de compte, ou espèces à la caisse de campagne), fonction, campagne et équipe. Le matricule, la tablette et la catégorie de paie sont attribués automatiquement.",
+      "« Enregistrer un agent » (DGA Technique, superviseur) : prénom, postnom, nom, sexe, téléphone, opérateur mobile, mode de règlement (mobile money, virement bancaire avec banque et numéro de compte, ou espèces à la caisse de campagne), fonction, campagne et équipe. Le matricule, la tablette et la catégorie de paie sont attribués automatiquement.",
       "« Exporter » : registre complet des agents.",
     ],
     url: ["?filtre=sync affiche seulement les agents des campagnes en cours sans synchronisation depuis plus de 24 h."],
@@ -320,10 +322,10 @@ const PAGES: PageDoc[] = [
       "Fiche de l’agent : sexe, niveau d’études, commune de résidence, superviseur (celui du groupe), tablette, dernière synchronisation.",
       "Paiement : mode de règlement (mobile money, banque et compte masqué, ou caisse de retrait), opérateur mobile, téléphone, catégorie de barème et montant.",
       "Équipe : autres membres et chef d’équipe.",
-      "Cartographie des zones d’affectation : même carte interactive que « Mes zones » ; le DGA et le superviseur peuvent changer le statut d’une zone depuis la fiche de zone.",
+      "Cartographie des zones d’affectation : même carte interactive que « Mes zones » ; le DGA Technique et le superviseur peuvent changer le statut d’une zone depuis la fiche de zone.",
       "Historique des paiements : semaine, jours, fiches, base, prime, forfait, retenue, net, statut, référence de règlement (opérateur, virement ou bordereau de caisse).",
     ],
-    actions: ["« Suspendre » / « Réactiver » (DGA, superviseur).", "Exporter le relevé de paiements de l’agent."],
+    actions: ["« Suspendre » / « Réactiver » (DGA Technique, superviseur).", "Exporter le relevé de paiements de l’agent."],
     lien: "/agents/AG-0029",
   },
   {
@@ -336,7 +338,7 @@ const PAGES: PageDoc[] = [
       "Filtres : campagne (pastilles) et superviseur.",
       "Une carte par groupe : nom, effectif, superviseur, chef d’équipe, zones affectées avec leur avancement, fiches validées, payé, reste à payer, composition par fonction.",
     ],
-    actions: ["Liste déroulante « Superviseur » sur chaque carte (DGA) : confier le groupe à un autre superviseur. Le changement est inscrit au journal.", "« Exporter » : groupes, superviseurs, chefs, effectifs, zones, paie."],
+    actions: ["Liste déroulante « Superviseur » sur chaque carte (DGA Technique) : confier le groupe à un autre superviseur. Le changement est inscrit au journal.", "« Exporter » : groupes, superviseurs, chefs, effectifs, zones, paie."],
     lien: "/groupes",
   },
   {
@@ -366,8 +368,8 @@ const PAGES: PageDoc[] = [
     actions: [
       `Chef d’équipe : « Transmettre la fiche de présence » de son équipe pour un lot « ${LOT_STATUT.brouillon.label} ».`,
       `Superviseur : « Attester la fin des travaux et soumettre » (zones terminées + fiches de présence jointes) sur un lot « ${LOT_STATUT.brouillon.label} » ou « ${LOT_STATUT.rejete.label} ».`,
-      `DGA : « Valider le lot » ou « Renvoyer au superviseur » avec une note motivant les corrections, sur un lot « ${LOT_STATUT.soumis.label} ».`,
-      `DG : « Approuver les montants » sur un lot « ${LOT_STATUT.valide_dga.label} ».`,
+      `DGA Finances : « Valider le lot » ou « Renvoyer au superviseur » avec une note motivant les corrections, sur un lot « ${LOT_STATUT.soumis.label} ».`,
+      `DG : « Approuver les montants » sur un lot « ${LOT_STATUT.valide_finances.label} ».`,
       `DGA chargée des Finances : après le paiement hors plateforme, « Confirmer les paiements exécutés » sur un lot « ${LOT_STATUT.approuve_dg.label} » (référence, échecs éventuels). La confirmation alimente le journal et le suivi budgétaire.`,
       "DGA chargée des Finances : reprendre un paiement en échec.",
       "« Exporter » (registre filtré) et « Exporter le lot » (état de paie du lot).",
@@ -400,8 +402,8 @@ const PAGES: PageDoc[] = [
       "Import Excel (.xlsx) ou CSV du département chargé du recrutement : correspondance automatique des colonnes, aperçu ligne par ligne, rejet des lignes incomplètes et des identifiants en double, signalement des homonymes et des numéros mobile money déjà utilisés (unicité à valider).",
     ],
     actions: [
-      "« Importer (Excel / CSV) » (DGA) ; « Modèle d’import » pour le fichier type.",
-      "Sélectionner des agents → « Affecter à une campagne » (DGA, superviseur) : quartier, équipe, fonction, barème, dates. Une affectation active qui chevauche la période est refusée : la clôturer ou la suspendre d’abord depuis la fiche de l’agent.",
+      "« Importer (Excel / CSV) » (DGA Technique) ; « Modèle d’import » pour le fichier type.",
+      "Sélectionner des agents → « Affecter à une campagne » (DGA Technique, superviseur) : quartier, équipe, fonction, barème, dates. Une affectation active qui chevauche la période est refusée : la clôturer ou la suspendre d’abord depuis la fiche de l’agent.",
       "Fiche agent : compléter l’identification (mobile money, pièce, photo, NIN), rattacher un barème, suspendre, clôturer/retirer ou réaffecter.",
     ],
     lien: "/registre",
@@ -470,11 +472,40 @@ const PAGES: PageDoc[] = [
     acces: DIRECTION,
     objectif: "Tracer chaque opération : qui a fait quoi, quand.",
     contenu: [
-      "Recherche dans les actions et les auteurs ; filtre par profil (tous, DG, DGA, DGA chargée des Finances, superviseur, agent).",
+      "Recherche dans les actions et les auteurs ; filtre par profil (tous, DG, DGA Technique et opérations, DGA chargée des Finances, superviseur, chef d’équipe, agent).",
       "Événements regroupés par jour : heure, profil, action, auteur, ancienneté ; un lien ouvre l’écran concerné.",
     ],
     actions: ["« Exporter » le journal (date, rôle, auteur, action, cible)."],
     lien: "/journal",
+  },
+  {
+    route: "/parametres",
+    titre: "Paramètres",
+    icon: Settings,
+    acces: DIRECTION,
+    objectif: "Fixer le taux de change CDF/USD et choisir la devise d’affichage.",
+    contenu: [
+      "Taux en vigueur (1 USD = … CDF), auteur et motif du dernier changement, exemple de conversion.",
+      "DGA chargée des Finances : saisie du nouveau taux et du motif ; un écart de plus de 10 % demande une confirmation. Les autres profils de la Direction le consultent en lecture seule.",
+      "Devise d’affichage (USD ou CDF) : préférence de l’appareil, appliquée à toutes les pages, tableaux et graphiques ; également disponible dans l’en-tête (bouton « USD / CDF »).",
+      "Historique des taux, extrait du journal d’audit. Les montants restent enregistrés et saisis en dollars ; les exports de données restent en USD.",
+    ],
+    actions: ["« Enregistrer le taux » (DGA chargée des Finances).", "Choix de la devise d’affichage."],
+    lien: "/parametres",
+  },
+  {
+    route: "/audit",
+    titre: "Journal d’audit",
+    icon: ShieldCheck,
+    acces: DIRECTION,
+    objectif: "Garder la trace des changements importants, avec la valeur avant et après.",
+    contenu: [
+      "Domaines tracés : taux de change, circuit de paie (attestation, validation, renvoi, approbation, confirmation, reprises), budgets des quartiers, barèmes, registre (imports, statut, identifiants dont le numéro mobile money), affectations, campagnes, superviseurs des groupes.",
+      "Chaque entrée : domaine, changement, auteur et profil, valeur avant → après, motif, date ; un lien ouvre l’écran concerné.",
+      "Journal en ajout seul : aucune entrée ne peut être modifiée ni supprimée depuis l’interface.",
+    ],
+    actions: ["Recherche, filtres par domaine et par auteur.", "« Exporter » le journal d’audit (Excel, Word, PDF, CSV, JSON)."],
+    lien: "/audit",
   },
   {
     route: "/documentation",
@@ -496,7 +527,7 @@ const GLOSSAIRE: [string, string][] = [
   ["Fiche validée", "Fiche d’adressage et de composition du ménage saisie sur tablette et validée."],
   ["Couverture", "Ménages recensés divisés par l’objectif de ménages de la zone ou de la campagne."],
   ["Synchronisation", "Envoi des fiches de la tablette vers les serveurs. Au-delà de 24 h sans synchronisation, l’agent est signalé."],
-  ["Lot de paie", "Ensemble des paiements d’une campagne pour une semaine (S47…). Circuit : attestation (superviseur) → validation (DGA) → approbation des montants (DG) → paiement hors plateforme → confirmation."],
+  ["Lot de paie", "Ensemble des paiements d’une campagne pour une semaine (S47…). Circuit : attestation (superviseur) → validation (DGA Finances) → approbation des montants (DG) → paiement hors plateforme → confirmation."],
   ["Attestation", "Le superviseur atteste la fin des travaux dans les zones et joint les fiches de présence transmises par les chefs d’équipe."],
   ["Confirmation de paiement", "Enregistrement, par la DGA chargée des Finances, des paiements exécutés hors plateforme par les personnes habilitées de l’ONIP ; alimente le journal et les montants payés."],
   ["Registre central", "Fichier unique des agents, distinct des campagnes, alimenté par import du fichier du recrutement. Chaque agent garde un identifiant ONIP permanent."],
@@ -521,7 +552,7 @@ const FAQ: [string, string][] = [
   ["Peut-on affecter un agent à deux campagnes en même temps ?", "Non. Si les dates d’une nouvelle affectation chevauchent une affectation active, elle est refusée : clôturer ou suspendre d’abord l’affectation en cours. La fiche du registre n’est jamais recréée."],
   ["Que faire sans connexion ?", "Continuer à travailler : l’indicateur de connexion passe « Hors ligne » et compte les opérations en attente, synchronisées automatiquement au retour du réseau. En connexion faible, activez le « Mode économe »."],
   ["Comment un agent est-il payé ?", "Selon son mode de règlement : mobile money, virement bancaire ou espèces à la caisse de campagne. Le mode est indiqué sur sa fiche et, pour chaque paiement, dans l’historique ; il peut changer d’une semaine à l’autre."],
-  ["Que se passe-t-il quand un lot est renvoyé ?", "Il passe « Renvoyé pour correction » avec la note du DGA, revient au superviseur, qui décrit ses corrections et le soumet à nouveau."],
+  ["Que se passe-t-il quand un lot est renvoyé ?", "Il passe « Renvoyé pour correction » avec la note de la DGA Finances, revient au superviseur, qui décrit ses corrections et le soumet à nouveau."],
   ["Un paiement est en échec, que faire ?", "La DGA chargée des Finances le relance depuis « Paie & paiements » (ligne par ligne ou « Relancer tout ») après correction du numéro, du compte bancaire ou nouvelle convocation en caisse. L’agent voit « À relancer » et peut contacter son superviseur."],
   ["La carte ne s’affiche pas ou reste grise.", "Les fonds de carte (OpenStreetMap) se chargent depuis internet : vérifiez la connexion. Le reste de la page fonctionne sans."],
   ["Les positions des quartiers sur la carte sont-elles exactes ?", "Elles sont approximatives et représentées par des cercles. Les limites officielles des quartiers (GeoJSON) pourront les remplacer."],
@@ -830,7 +861,7 @@ export default function View() {
                 <div>
                   <div className="mb-2 font-semibold">Ce que voit un superviseur</div>
                   <p className="text-muted-foreground">
-                    Uniquement les groupes qu’il pilote : leurs agents, leurs zones et les paiements de ces agents. Ses campagnes sont celles qui contiennent au moins un de ses groupes. Le DGA peut confier un groupe à un autre superviseur depuis « Groupes & équipes ».
+                    Uniquement les groupes qu’il pilote : leurs agents, leurs zones et les paiements de ces agents. Ses campagnes sont celles qui contiennent au moins un de ses groupes. Le DGA Technique peut confier un groupe à un autre superviseur depuis « Groupes & équipes ».
                   </p>
                 </div>
               </div>
@@ -872,7 +903,7 @@ export default function View() {
                 <div className="mb-3 font-semibold">Campagne</div>
                 <Flow
                   steps={[
-                    { t: CAMPAGNE_STATUT.planifiee.label, s: "Créée par le DGA ; zones en préparation, équipes constituées.", tone: "bg-violet-500" },
+                    { t: CAMPAGNE_STATUT.planifiee.label, s: "Créée par le DGA Technique ; zones en préparation, équipes constituées.", tone: "bg-violet-500" },
                     { t: CAMPAGNE_STATUT.en_cours.label, s: "Agents sur le terrain, fiches synchronisées, paie hebdomadaire.", tone: "bg-sky-500" },
                     { t: CAMPAGNE_STATUT.cloturee.label, s: "Toutes les zones terminées, contrats des agents clos.", tone: "bg-emerald-500" },
                   ]}
@@ -887,22 +918,22 @@ export default function View() {
                     tone: s === "preparation" ? "bg-amber-500" : s === "en_cours" ? "bg-blue-600" : "bg-emerald-600",
                   }))}
                 />
-                <p className="mt-3 text-xs text-muted-foreground">Le superviseur ou le DGA change le statut ; un retour en arrière est possible. Chaque changement est horodaté, inscrit au journal et notifié.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Le superviseur ou le DGA Technique change le statut ; un retour en arrière est possible. Chaque changement est horodaté, inscrit au journal et notifié.</p>
               </div>
               <div className="card-elevated p-5">
                 <div className="mb-3 font-semibold">Lot de paie hebdomadaire</div>
                 <Flow
                   steps={[
                     { t: "Attestation", s: `Superviseur · fin des travaux + fiches de présence · « ${LOT_STATUT.brouillon.label} »` },
-                    { t: "Validation", s: `DGA · « ${LOT_STATUT.soumis.label} »` },
-                    { t: "Approbation", s: `DG · montants · « ${LOT_STATUT.valide_dga.label} »` },
+                    { t: "Validation", s: `DGA Finances · « ${LOT_STATUT.soumis.label} »` },
+                    { t: "Approbation", s: `DG · montants · « ${LOT_STATUT.valide_finances.label} »` },
                     { t: "Paiement", s: `Personnes habilitées, hors plateforme · « ${LOT_STATUT.approuve_dg.label} »`, tone: "bg-sky-600" },
                     { t: "Confirmation", s: `Journal et montants payés · « ${LOT_STATUT.decaisse.label} »`, tone: "bg-emerald-600" },
                   ]}
                 />
                 <div className="mt-3 grid grid-cols-1 gap-2 text-xs md:grid-cols-2">
                   <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3">
-                    <b>Renvoi :</b> à la validation, le DGA peut renvoyer le lot au superviseur avec une note motivant les corrections. Il passe « {LOT_STATUT.rejete.label} » ; le superviseur le corrige et le soumet à nouveau. Les notes restent dans l’historique du lot.
+                    <b>Renvoi :</b> à la validation, la DGA Finances peut renvoyer le lot au superviseur avec une note motivant les corrections. Il passe « {LOT_STATUT.rejete.label} » ; le superviseur le corrige et le soumet à nouveau. Les notes restent dans l’historique du lot.
                   </div>
                   <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
                     <b>Échec de paiement :</b> à la confirmation, les paiements non aboutis sont signalés « Échec » avec un motif. Une fois repris hors plateforme, la DGA chargée des Finances les confirme ; ils passent « Payé ».
@@ -1090,7 +1121,7 @@ export default function View() {
                     "Prime de performance (recenseurs) : 0,12 $US par fiche validée au-delà de 20 fiches par jour presté.",
                     "Forfait communication et transport : 10 $US par semaine dès 3 jours prestés.",
                     "Retenue : montant éventuel déduit (absence injustifiée, matériel…).",
-                    "Les montants sont en dollars américains ; l’équivalent en francs congolais est affiché au taux de démonstration de 2 850 FC pour 1 $US.",
+                    "Les montants sont enregistrés en dollars américains. Ils s’affichent en USD ou en CDF selon la devise choisie (en-tête ou Paramètres), au taux fixé par la DGA chargée des Finances (2 850 FC pour 1 $US au départ de la démonstration).",
                   ]}
                 />
               </div>

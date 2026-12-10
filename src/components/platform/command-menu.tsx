@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { BookOpen, FileDown, Flag, History, LayoutDashboard, Map as MapIcon, MapPin, Network, Scale, UserRound, Users, UsersRound, Wallet } from "lucide-react"
+import { BookOpen, Settings, ShieldCheck, FileDown, Flag, History, LayoutDashboard, Map as MapIcon, MapPin, Network, Scale, UserRound, Users, UsersRound, Wallet } from "lucide-react"
 import { useScope, agentName, isDirection, isTerrain } from "@/lib/scope"
 import { FONCTIONS, ZONE_STATUT } from "@/lib/referentiels"
 import {
@@ -31,6 +31,8 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     { href: "/exports", label: "Exports & rapports", icon: FileDown, show: staff },
     { href: "/interoperabilite", label: "Interopérabilité", icon: Network, show: isDirection(user.role) },
     { href: "/journal", label: "Journal d’activité", icon: History, show: isDirection(user.role) },
+    { href: "/parametres", label: "Paramètres (taux de change, devise)", icon: Settings, show: isDirection(user.role) },
+    { href: "/audit", label: "Journal d’audit", icon: ShieldCheck, show: isDirection(user.role) },
     { href: "/documentation", label: "Documentation", icon: BookOpen, show: true },
   ].filter((p) => p.show)
 

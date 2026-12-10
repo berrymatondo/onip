@@ -8,7 +8,7 @@ import { useOnip } from "@/lib/store"
 import { agentName, can, useScope } from "@/lib/scope"
 import { payTotals, sumBy } from "@/lib/metrics"
 import { FONCTIONS, SUPERVISEURS } from "@/lib/referentiels"
-import { num, usd } from "@/lib/format"
+import { num, fmtMontant } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CampagneBadge, ExportMenu, Meter, PageHeader, ZoneStack } from "@/components/platform/bits"
@@ -153,11 +153,11 @@ export default function View() {
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <div>
                           <div className="text-muted-foreground">Payé</div>
-                          <div className="font-mono font-semibold">{usd(r.pay.paye)}</div>
+                          <div className="font-mono font-semibold">{fmtMontant(r.pay.paye)}</div>
                         </div>
                         <div>
                           <div className="text-muted-foreground">Reste</div>
-                          <div className={cn("font-mono font-semibold", r.pay.reste > 0 && "text-amber-700 dark:text-amber-300")}>{usd(r.pay.reste)}</div>
+                          <div className={cn("font-mono font-semibold", r.pay.reste > 0 && "text-amber-700 dark:text-amber-300")}>{fmtMontant(r.pay.reste)}</div>
                         </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1">

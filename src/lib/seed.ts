@@ -1,4 +1,4 @@
-import type { Activite, Affectation, Agent, Campagne, Canal, Evenement, Fonction, Formulaire, FormulaireChamp, Groupe, Lot, LotStatut, Operateur, Paiement, PieceType, Zone, ZoneStatut } from "./types"
+import type { Activite, Affectation, AuditEntry, Agent, Campagne, Canal, Evenement, Fonction, Formulaire, FormulaireChamp, Groupe, Lot, LotStatut, Operateur, Paiement, PieceType, Zone, ZoneStatut } from "./types"
 import { BANQUES, CATEGORIES, OPERATEURS } from "./referentiels"
 import { DAY, addDays, isoWeek, periodLabel, startOfWeek } from "./format"
 import { zoneLatLng } from "./geo"
@@ -26,7 +26,7 @@ type CDef = Omit<Campagne, "debut" | "fin"> & { d0: number; d1: number; zones: s
 const CAMPAGNES: CDef[] = [
   { id: "c-kin01", code: "ADR-KIN-01", nom: "Gombe", niveau: "Commune", province: "Kinshasa", entite: "Commune de la Gombe", commune: "Gombe", statut: "en_cours", d0: -36, d1: 27, objectifMenages: 18400, budgetUSD: 96000, superviseurId: "u-sup1", couleur: "#1d4ed8", agents: 28, avancement: 0.72, lotsEnCours: ["soumis"],
     zones: ["Batetela", "Croix-Rouge", "Golf", "Haut-Commandement", "Lemera", "Révolution", "Clinique", "Commerce", "Fleuve", "Gare"], communes: ["Gombe", "Lingwala", "Barumbu"] },
-  { id: "c-kin02", code: "ADR-KIN-02", nom: "Limete", niveau: "Commune", province: "Kinshasa", entite: "Commune de Limete", commune: "Limete", statut: "en_cours", d0: -22, d1: 40, objectifMenages: 31500, budgetUSD: 148000, superviseurId: "u-sup2", couleur: "#0891b2", agents: 36, avancement: 0.46, lotsEnCours: ["brouillon", "valide_dga", "approuve_dg"],
+  { id: "c-kin02", code: "ADR-KIN-02", nom: "Limete", niveau: "Commune", province: "Kinshasa", entite: "Commune de Limete", commune: "Limete", statut: "en_cours", d0: -22, d1: 40, objectifMenages: 31500, budgetUSD: 148000, superviseurId: "u-sup2", couleur: "#0891b2", agents: 36, avancement: 0.46, lotsEnCours: ["brouillon", "valide_finances", "approuve_dg"],
     zones: ["Industriel", "Résidentiel", "Mososo", "Funa", "Kingabwa", "Mombele", "Masiala", "Agricole", "Kingabwa-Village", "Salongo", "Mateba", "Ndanu"], communes: ["Limete", "Lemba", "Matete", "Ngaba"] },
   { id: "c-kin03", code: "ADR-KIN-03", nom: "Ngaliema", niveau: "Commune", province: "Kinshasa", entite: "Commune de Ngaliema", commune: "Ngaliema", statut: "en_cours", d0: -10, d1: 62, objectifMenages: 42000, budgetUSD: 186000, superviseurId: "u-sup2", couleur: "#7c3aed", agents: 40, avancement: 0.16, lotsEnCours: ["rejete"],
     zones: ["Binza Pigeon", "Ma Campagne", "Kinsuka", "Mont-Fleury", "Joli Parc", "Djelo Binza", "Lukunga", "Musey", "Basoko", "Anciens Combattants", "Kimpe", "Lonzo"], communes: ["Ngaliema", "Mont-Ngafula", "Kintambo"] },
@@ -239,7 +239,7 @@ export function createSeed(now = Date.now()) {
           statut,
           creeLe: created.toISOString(),
           soumisLe: statut !== "brouillon" ? addDays(created, 0.3).toISOString() : undefined,
-          valideLe: ["valide_dga", "approuve_dg", "decaisse"].includes(statut) ? addDays(created, 0.7).toISOString() : undefined,
+          valideLe: ["valide_finances", "approuve_dg", "decaisse"].includes(statut) ? addDays(created, 0.7).toISOString() : undefined,
           approuveLe: ["approuve_dg", "decaisse"].includes(statut) ? addDays(created, 1.1).toISOString() : undefined,
           decaisseLe: statut === "decaisse" ? addDays(created, 1.6).toISOString() : undefined,
           presences: statut === "brouillon" ? cgIds.slice(1) : cgIds,
@@ -251,7 +251,7 @@ export function createSeed(now = Date.now()) {
           },
           historique: statut === "rejete" ? [
             { at: addDays(created, 0.3).toISOString(), role: "superviseur", auteur: SUP_NOMS[def.superviseurId] ?? def.superviseurId, texte: "Fin des travaux attestée ; fiches de présence jointes." },
-            { at: addDays(created, 0.8).toISOString(), role: "dga", auteur: "M. Somanza", texte: "Jours prestés de l’équipe B incohérents avec la fiche de présence du mercredi : corriger et joindre la fiche signée." },
+            { at: addDays(created, 0.8).toISOString(), role: "dgaf", auteur: "Eugénie Kibaliamuni", texte: "Jours prestés de l’équipe B incohérents avec la fiche de présence du mercredi : corriger et joindre la fiche signée." },
           ] : undefined,
           motifRejet: statut === "rejete" ? "Jours prestés de l’équipe B incohérents avec la fiche de présence du mercredi : corriger et joindre la fiche signée." : undefined,
         })
@@ -309,7 +309,7 @@ export function createSeed(now = Date.now()) {
           const total = paiements.filter((p) => p.lotId === lotId).reduce((a, p) => a + p.net, 0)
           evenements.push({ id: `ev-${lotId}-d`, at: addDays(created, 1.6).toISOString(), acteurId: "u-dgaf", role: "dgaf", action: `Paiements du lot ${lotId} confirmés (${Math.round(total).toLocaleString("fr-FR")} $US payés hors plateforme)`, cible: lotId, lien: "/paie", pour: ["dg", "dga", "superviseur"], lu: true })
           evenements.push({ id: `ev-${lotId}-a`, at: addDays(created, 1.1).toISOString(), acteurId: "u-dg", role: "dg", action: `Lot ${lotId} : montants approuvés par le DG — paiement à exécuter`, cible: lotId, lien: "/paie", pour: ["dgaf", "dga", "superviseur"], lu: true })
-          evenements.push({ id: `ev-${lotId}-v`, at: addDays(created, 0.7).toISOString(), acteurId: "u-dga", role: "dga", action: `Lot ${lotId} validé par le DGA`, cible: lotId, lien: "/paie", pour: ["dg"], lu: true })
+          evenements.push({ id: `ev-${lotId}-v`, at: addDays(created, 0.7).toISOString(), acteurId: "u-dgaf", role: "dgaf", action: `Lot ${lotId} validé par la DGA Finances`, cible: lotId, lien: "/paie", pour: ["dg"], lu: true })
         }
       })
       // Semaine en cours (non encore payée) : on ajoute l’activité partielle aux cumuls.
@@ -322,7 +322,7 @@ export function createSeed(now = Date.now()) {
       }
     }
 
-    evenements.push({ id: `ev-${def.id}-c`, at: addDays(debut, -25).toISOString(), acteurId: "u-dga", role: "dga", action: `Campagne ${def.code} — ${def.nom} créée`, cible: def.code, lien: `/campagnes/${def.id}`, pour: ["dg", "superviseur"], lu: true })
+    evenements.push({ id: `ev-${def.id}-c`, at: new Date(Math.min(addDays(debut, -25).getTime(), today.getTime() - 2 * DAY)).toISOString(), acteurId: "u-dga", role: "dga", action: `Campagne ${def.code} — ${def.nom} créée`, cible: def.code, lien: `/campagnes/${def.id}`, pour: ["dg", "superviseur"], lu: true })
   }
 
   // Événements récents (notifications)
@@ -333,10 +333,10 @@ export function createSeed(now = Date.now()) {
   })
   lots.filter((l) => l.statut !== "decaisse").forEach((l) => {
     const c = campagnes.find((x) => x.id === l.campagneId)!
-    if (l.statut === "soumis") evenements.push({ id: `ev-${l.id}-s`, at: at(-1, 17), acteurId: c.superviseurId, role: "superviseur", action: `Lot ${l.id} : fin des travaux attestée, fiches de présence jointes — soumis au DGA`, cible: l.id, lien: "/paie", pour: ["dga"], lu: false })
-    if (l.statut === "valide_dga") evenements.push({ id: `ev-${l.id}-v`, at: at(0, 8), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} validé par le DGA — montants à approuver par le DG`, cible: l.id, lien: "/paie", pour: ["dg", "superviseur"], lu: false })
+    if (l.statut === "soumis") evenements.push({ id: `ev-${l.id}-s`, at: at(-1, 17), acteurId: c.superviseurId, role: "superviseur", action: `Lot ${l.id} : fin des travaux attestée, fiches de présence jointes — soumis à la DGA Finances`, cible: l.id, lien: "/paie", pour: ["dgaf"], lu: false })
+    if (l.statut === "valide_finances") evenements.push({ id: `ev-${l.id}-v`, at: at(0, 8), acteurId: "u-dgaf", role: "dgaf", action: `Lot ${l.id} validé par la DGA Finances — montants à approuver par le DG`, cible: l.id, lien: "/paie", pour: ["dg", "superviseur"], lu: false })
     if (l.statut === "approuve_dg") evenements.push({ id: `ev-${l.id}-a`, at: at(-1, 15), acteurId: "u-dg", role: "dg", action: `Lot ${l.id} : montants approuvés par le DG — paiement à exécuter puis confirmer`, cible: l.id, lien: "/paie", pour: ["dgaf", "dga", "superviseur"], lu: false })
-    if (l.statut === "rejete") evenements.push({ id: `ev-${l.id}-r`, at: at(-1, 12), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} renvoyé au superviseur : ${l.motifRejet}`, cible: l.id, lien: "/paie", pour: ["superviseur"], lu: false })
+    if (l.statut === "rejete") evenements.push({ id: `ev-${l.id}-r`, at: at(-1, 12), acteurId: "u-dgaf", role: "dgaf", action: `Lot ${l.id} renvoyé au superviseur : ${l.motifRejet}`, cible: l.id, lien: "/paie", pour: ["superviseur"], lu: false })
     if (l.statut === "brouillon") evenements.push({ id: `ev-${l.id}-b`, at: at(0, 7), acteurId: "u-dga", role: "dga", action: `Lot ${l.id} généré — fin des travaux à attester`, cible: l.id, lien: "/paie", pour: ["superviseur", "chef_equipe"], lu: false })
   })
   evenements.push({ id: "ev-fdsu", at: at(-3, 11), acteurId: "u-dga", role: "dga", action: "Connectivité FDSU activée sur 4 sites de Ngaliema", cible: "FDSU", lien: "/interoperabilite", pour: ["dg", "superviseur"], lu: false })
@@ -447,7 +447,22 @@ export function createSeed(now = Date.now()) {
   }
 
   evenements.sort((a, b) => b.at.localeCompare(a.at))
-  return { campagnes, zones, groupes, agents, affectations, formulaires, lots, paiements, activites, evenements, categories: CATEGORIES.map((c) => ({ ...c })) }
+
+  // Journal d’audit : décisions du circuit de paie et créations de campagnes déjà intervenues, plus quelques réglages financiers.
+  const audit: AuditEntry[] = evenements
+    .filter((e) => e.role !== "superviseur" && e.at <= new Date().toISOString() && /validé par la DGA|approuvés par le DG|confirmés|renvoyé au superviseur|créée/.test(e.action))
+    .map((e) => ({
+      id: `au-${e.id}`, at: e.at, acteurId: e.acteurId, role: e.role, categorie: /^Campagne/.test(e.action) ? "campagnes" : "paie",
+      action: e.action.replace(/ — (montants|paiement).*$/, "").replace(/(renvoyé au superviseur) : .*$/, "$1"), cible: e.cible, lien: e.lien,
+      motif: /renvoyé/.test(e.action) ? e.action.split(" : ").slice(1).join(" : ") : undefined,
+    }))
+  audit.push(
+    { id: "au-taux-0", at: at(-45, 10), acteurId: "u-dgaf", role: "dgaf", categorie: "parametres", action: "Taux de change CDF/USD modifié", cible: "taux-cdf", avant: "1 USD = 2 800 CDF", apres: "1 USD = 2 850 CDF", motif: "Alignement sur le taux indicatif de la Banque centrale du Congo", lien: "/parametres" },
+    { id: "au-bar-0", at: at(-40, 15), acteurId: "u-dgaf", role: "dgaf", categorie: "baremes", action: "Barème CAT-01 (agent recenseur, par jour presté) modifié", cible: "cat-rec", avant: "14 $US", apres: "15 $US", motif: "Note de service DG du mois", lien: "/baremes" },
+    { id: "au-bud-0", at: at(-8, 11), acteurId: "u-dgaf", role: "dgaf", categorie: "budget", action: "Budget du quartier Kingabwa (Limete) modifié", cible: "Kingabwa", avant: "11 000 $US", apres: "12 500 $US", motif: "Densité de ménages supérieure aux prévisions", lien: "/budget" },
+  )
+  audit.sort((a, b) => b.at.localeCompare(a.at))
+  return { campagnes, zones, groupes, agents, affectations, formulaires, lots, paiements, activites, evenements, audit, categories: CATEGORIES.map((c) => ({ ...c })) }
 }
 
 export type Seed = ReturnType<typeof createSeed>

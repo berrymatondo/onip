@@ -34,7 +34,7 @@ const MODULES = [
 
 const CIRCUIT = [
   { icon: FileSignature, who: "Superviseur", title: "Attestation", text: "Fin des travaux dans la zone, fiches de présence jointes." },
-  { icon: CheckCheck, who: "DGA", title: "Validation", text: "Contrôle du lot, renvoi avec une note motivée si besoin." },
+  { icon: CheckCheck, who: "DGA Finances", title: "Validation", text: "Contrôle du lot, renvoi avec une note motivée si besoin." },
   { icon: ShieldCheck, who: "DG", title: "Approbation", text: "Approbation des montants à payer." },
   { icon: Smartphone, who: "Personnes habilitées", title: "Paiement", text: "Exécuté hors plateforme : mobile money, banque ou espèces." },
   { icon: Stamp, who: "DGA chargée des Finances", title: "Confirmation", text: "Alimente le journal et actualise les montants payés." },

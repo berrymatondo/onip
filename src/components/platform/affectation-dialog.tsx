@@ -7,7 +7,7 @@ import { chevauche, useOnip } from "@/lib/store"
 import { agentName, useScope } from "@/lib/scope"
 import { CAMPAGNE_STATUT, FONCTIONS } from "@/lib/referentiels"
 import { coutAffectation } from "@/lib/metrics"
-import { usd } from "@/lib/format"
+import { fmtMontant } from "@/lib/format"
 import type { Fonction } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -139,7 +139,7 @@ export function AffectationDialog({ agentIds, open, onOpenChange, onDone }: { ag
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="auto">Selon la fonction</SelectItem>
-                  {journaliers.map((k) => <SelectItem key={k.id} value={k.id}>{k.code} · {k.libelle} — {usd(k.montantUSD)}/jour</SelectItem>)}
+                  {journaliers.map((k) => <SelectItem key={k.id} value={k.id}>{k.code} · {k.libelle} — {fmtMontant(k.montantUSD)}/jour</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -164,7 +164,7 @@ export function AffectationDialog({ agentIds, open, onOpenChange, onDone }: { ag
               ))}
             </div>
             <p className="col-span-2 text-xs text-muted-foreground">
-              {okCount} affectation(s) possible(s) · coût prévisionnel estimé <b className="font-mono text-foreground">{usd(estimation)}</b> (barème journalier × durée)
+              {okCount} affectation(s) possible(s) · coût prévisionnel estimé <b className="font-mono text-foreground">{fmtMontant(estimation)}</b> (barème journalier × durée)
             </p>
           </div>
         )}

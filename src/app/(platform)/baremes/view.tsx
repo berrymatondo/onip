@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { useOnip } from "@/lib/store"
 import { can, useScope } from "@/lib/scope"
 import { FONCTIONS, MODE_LABEL } from "@/lib/referentiels"
-import { cdf, num, usd } from "@/lib/format"
+import { fmtEquivalent, num, fmtMontant } from "@/lib/format"
 import type { Fonction } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -99,11 +99,11 @@ export default function View() {
                   </div>
                 ) : (
                   <div className="mt-3 flex items-baseline gap-2">
-                    <span className="font-heading text-3xl font-bold">{usd(c.montantUSD, c.montantUSD < 1)}</span>
+                    <span className="font-heading text-3xl font-bold">{fmtMontant(c.montantUSD, c.montantUSD < 1)}</span>
                     <span className="text-xs text-muted-foreground">{MODE_LABEL[c.mode]}</span>
                   </div>
                 )}
-                <div className="text-[11px] text-muted-foreground">≈ {cdf(c.montantUSD)}</div>
+                <div className="text-[11px] text-muted-foreground">≈ {fmtEquivalent(c.montantUSD)}</div>
                 <p className="mt-3 text-xs text-muted-foreground">{c.description}</p>
                 <div className="mt-3 border-t pt-3 text-xs">
                   <span className="text-muted-foreground">Bénéficiaires : </span>
@@ -130,11 +130,11 @@ export default function View() {
               </div>
             </div>
             <dl className="mt-5 space-y-2 border-t pt-4 text-sm">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Base ({j} j × {usd(cat.montantUSD)})</dt><dd className="font-mono">{usd(base, true)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Prime de performance</dt><dd className="font-mono">{usd(p, true)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Forfait communication</dt><dd className="font-mono">{usd(fo, true)}</dd></div>
-              <div className="flex items-baseline justify-between border-t pt-2"><dt className="font-semibold">Net à payer</dt><dd className="font-heading text-2xl font-bold">{usd(net, true)}</dd></div>
-              <div className="text-right text-[11px] text-muted-foreground">≈ {cdf(net)}</div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Base ({j} j × {fmtMontant(cat.montantUSD)})</dt><dd className="font-mono">{fmtMontant(base, true)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Prime de performance</dt><dd className="font-mono">{fmtMontant(p, true)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Forfait communication</dt><dd className="font-mono">{fmtMontant(fo, true)}</dd></div>
+              <div className="flex items-baseline justify-between border-t pt-2"><dt className="font-semibold">Net à payer</dt><dd className="font-heading text-2xl font-bold">{fmtMontant(net, true)}</dd></div>
+              <div className="text-right text-[11px] text-muted-foreground">≈ {fmtEquivalent(net)}</div>
             </dl>
           </Panel>
           <Panel>
@@ -142,7 +142,7 @@ export default function View() {
               <span className="grid size-10 place-items-center rounded-xl bg-brand-navy text-white"><Calculator className="size-4" /></span>
               <div>
                 <div className="text-xs text-muted-foreground">Masse hebdomadaire estimée (6 jours)</div>
-                <div className="font-heading text-xl font-bold">{usd(masse)}</div>
+                <div className="font-heading text-xl font-bold">{fmtMontant(masse)}</div>
               </div>
             </div>
             <p className="mt-3 text-[11px] text-muted-foreground">{num(actifs.length)} agents actifs, hors primes de performance. Toute modification de barème est tracée au journal et notifiée au DG.</p>

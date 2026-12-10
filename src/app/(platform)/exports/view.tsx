@@ -103,7 +103,7 @@ export default function View() {
       ],
     }),
     ds({
-      id: "lots", label: "Lots de paie", desc: "Circuit : dates d’attestation, de validation (DGA), d’approbation (DG) et de confirmation des paiements.", icon: Layers, rows: lots.filter(inC),
+      id: "lots", label: "Lots de paie", desc: "Circuit : dates d’attestation, de validation (DGA Finances), d’approbation (DG) et de confirmation des paiements.", icon: Layers, rows: lots.filter(inC),
       columns: [
         { key: "lot", label: "Lot", value: (l) => l.id },
         { key: "campagne", label: "Campagne", value: (l) => cc(l.campagneId)?.code },
@@ -112,7 +112,7 @@ export default function View() {
         { key: "montant", label: "Montant (USD)", value: (l) => Math.round(sumBy(paiements.filter((p) => p.lotId === l.id), (p) => p.net) * 100) / 100 },
         { key: "beneficiaires", label: "Bénéficiaires", value: (l) => paiements.filter((p) => p.lotId === l.id).length },
         { key: "soumis", label: "Soumis le", value: (l) => (l.soumisLe ? fmtDate(l.soumisLe, "dd/MM/yyyy") : "") },
-        { key: "valide", label: "Validé le (DGA)", value: (l) => (l.valideLe ? fmtDate(l.valideLe, "dd/MM/yyyy") : "") },
+        { key: "valide", label: "Validé le (DGA Finances)", value: (l) => (l.valideLe ? fmtDate(l.valideLe, "dd/MM/yyyy") : "") },
         { key: "approuve", label: "Approuvé le (DG)", value: (l) => (l.approuveLe ? fmtDate(l.approuveLe, "dd/MM/yyyy") : "") },
         { key: "decaisse", label: "Paiements confirmés le", value: (l) => (l.decaisseLe ? fmtDate(l.decaisseLe, "dd/MM/yyyy") : "") },
         { key: "fiches", label: "Fiches de présence jointes", value: (l) => (l.attestation?.fiches ?? []).join(", ") },

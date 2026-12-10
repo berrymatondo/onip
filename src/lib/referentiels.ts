@@ -1,24 +1,24 @@
 import type {
-  AffectationStatut, AgentStatut, CampagneStatut, FormulaireChamp, FormulaireStatut, Canal, CategoriePaiement, Fonction, LotStatut, Operateur, PaiementStatut, Role, User, ZoneStatut,
+  AuditCategorie, AffectationStatut, AgentStatut, CampagneStatut, FormulaireChamp, FormulaireStatut, Canal, CategoriePaiement, Fonction, LotStatut, Operateur, PaiementStatut, Role, User, ZoneStatut,
 } from "./types"
 
 export const ROLES: Record<Role, { label: string; short: string; description: string; perimetre: string }> = {
   dg: {
     label: "Directeur Général",
     short: "DG",
-    description: "Vue stratégique nationale ; reçoit les lots validés par le DGA et approuve les montants à payer. Ne crée pas de campagne.",
+    description: "Vue stratégique nationale ; reçoit les lots validés par la DGA Finances et approuve les montants à payer. Ne crée pas de campagne.",
     perimetre: "National · toutes campagnes",
   },
   dga: {
-    label: "Directeur Général Adjoint",
-    short: "DGA",
-    description: "Crée et pilote les campagnes, tient le registre central des agents (import, affectations) et valide les lots de paie ou les renvoie au superviseur avec une note motivée.",
+    label: "DGA Technique et opérations",
+    short: "DGA Technique",
+    description: "Crée et pilote les campagnes sur le terrain, tient le registre central des agents (import, affectations) et suit l’avancement des opérations de recensement et d’adressage.",
     perimetre: "National · toutes campagnes",
   },
   dgaf: {
     label: "DGA chargée des Finances",
     short: "DGA Finances",
-    description: "Alloue les budgets par quartier, tient les barèmes, suit la consommation budgétaire et confirme les paiements exécutés hors plateforme par les personnes habilitées.",
+    description: "Valide les lots de paie ou les renvoie au superviseur avec une note motivée, alloue les budgets par quartier, tient les barèmes et le taux de change CDF/USD (Paramètres), suit la consommation budgétaire et confirme les paiements exécutés hors plateforme.",
     perimetre: "National · toutes campagnes",
   },
   superviseur: {
@@ -43,8 +43,8 @@ export const ROLES: Record<Role, { label: string; short: string; description: st
 
 export const USERS: User[] = [
   { id: "u-dg", nom: "Marcellin Basengezi Mukolo", initiales: "MB", role: "dg", titre: "Directeur Général" },
-  { id: "u-dga", nom: "M. Somanza", initiales: "MS", role: "dga", titre: "Directeur Général Adjoint" },
-  { id: "u-dgaf", nom: "Christine Ngalula Kabeya", initiales: "CN", role: "dgaf", titre: "DGA chargée des Finances" },
+  { id: "u-dga", nom: "M. Somanza", initiales: "MS", role: "dga", titre: "DGA Technique et opérations" },
+  { id: "u-dgaf", nom: "Eugénie Kibaliamuni", initiales: "EK", role: "dgaf", titre: "DGA chargée des Finances" },
   { id: "u-sup1", nom: "Patrick Nsimba Makiese", initiales: "PN", role: "superviseur", titre: "Superviseur · Kinshasa Lukunga", campagneIds: ["c-kin01", "c-kin00"] },
   { id: "u-sup2", nom: "Grâce Mwamba Kitenge", initiales: "GM", role: "superviseur", titre: "Superviseure · Kinshasa Funa & Lukunga", campagneIds: ["c-kin02", "c-kin03"] },
   { id: "u-ag2", nom: "Héritier Lukusa Mpoyi", initiales: "HL", role: "chef_equipe", titre: "Chef d’équipe · Limete", agentId: "AG-0029" },
@@ -76,8 +76,8 @@ export const ZONE_ORDER: ZoneStatut[] = ["preparation", "en_cours", "terminee"]
 
 export const LOT_STATUT: Record<LotStatut, { label: string; tone: string; etape: number; attente?: Role }> = {
   brouillon: { label: "À attester", tone: "bg-slate-500/10 text-slate-700 dark:text-slate-300", etape: 0, attente: "superviseur" },
-  soumis: { label: "À valider (DGA)", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300", etape: 1, attente: "dga" },
-  valide_dga: { label: "À approuver (DG)", tone: "bg-orange-500/12 text-orange-800 dark:text-orange-300", etape: 2, attente: "dg" },
+  soumis: { label: "À valider (DGA Finances)", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300", etape: 1, attente: "dgaf" },
+  valide_finances: { label: "À approuver (DG)", tone: "bg-orange-500/12 text-orange-800 dark:text-orange-300", etape: 2, attente: "dg" },
   approuve_dg: { label: "À payer (hors plateforme)", tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300", etape: 3, attente: "dgaf" },
   decaisse: { label: "Paiement confirmé", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300", etape: 4 },
   rejete: { label: "Renvoyé pour correction", tone: "bg-red-500/12 text-red-700 dark:text-red-300", etape: 0, attente: "superviseur" },
@@ -85,7 +85,7 @@ export const LOT_STATUT: Record<LotStatut, { label: string; tone: string; etape:
 
 export const LOT_ETAPES = [
   { label: "Attestation", hint: "Superviseur" },
-  { label: "Validation", hint: "DGA" },
+  { label: "Validation", hint: "DGA Finances" },
   { label: "Approbation", hint: "DG" },
   { label: "Paiement", hint: "Hors plateforme" },
   { label: "Confirmé", hint: "Journal" },
@@ -178,10 +178,22 @@ export const MODE_LABEL: Record<CategoriePaiement["mode"], string> = {
   forfait_hebdo: "par semaine",
 }
 
-export const TAUX_CDF = 2850
+/** Taux initial ; le taux en vigueur est fixé par la DGA Finances (Paramètres) — voir src/lib/devise.ts. */
+export { TAUX_CDF_DEFAUT as TAUX_CDF } from "./devise"
 
 export const PROVINCES = [
   "Kinshasa", "Kongo-Central", "Kwango", "Kwilu", "Mai-Ndombe", "Équateur", "Sud-Ubangi", "Nord-Ubangi", "Mongala", "Tshuapa",
   "Tshopo", "Bas-Uele", "Haut-Uele", "Ituri", "Nord-Kivu", "Sud-Kivu", "Maniema", "Haut-Lomami", "Lualaba", "Haut-Katanga",
   "Tanganyika", "Lomami", "Sankuru", "Kasaï", "Kasaï-Central", "Kasaï-Oriental",
 ]
+
+export const AUDIT_CATEGORIE: Record<AuditCategorie, { label: string; tone: string }> = {
+  parametres: { label: "Paramètres", tone: "bg-violet-500/12 text-violet-700 dark:text-violet-300" },
+  paie: { label: "Paie", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  budget: { label: "Budget", tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300" },
+  baremes: { label: "Barèmes", tone: "bg-orange-500/12 text-orange-800 dark:text-orange-300" },
+  registre: { label: "Registre", tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
+  affectations: { label: "Affectations", tone: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" },
+  campagnes: { label: "Campagnes", tone: "bg-blue-500/12 text-blue-700 dark:text-blue-300" },
+  habilitations: { label: "Habilitations", tone: "bg-rose-500/12 text-rose-700 dark:text-rose-300" },
+}
