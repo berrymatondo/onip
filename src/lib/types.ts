@@ -238,9 +238,19 @@ export interface OperationHorsLigne {
 export type FormulaireStatut = "a_valider" | "valide" | "rejete"
 export type FormulaireChamp = "chefMenage" | "sexeChef" | "avenue" | "numero" | "tailleMenage" | "telephone" | "typeLogement" | "dateCollecte"
 
-/** Formulaire de recensement papier scanné puis digitalisé (pré-rempli), validé par le chef d’équipe. */
+/** Mode de collecte d’un ménage : saisie directe dans l’application, ou fiche papier scannée. */
+export type FormulaireSource = "saisie" | "scan"
+
+/**
+ * Fiche de recensement d’un ménage, validée par le chef d’équipe avant soumission des données.
+ * Collectée soit par saisie directe dans l’application, soit sur papier puis scannée et digitalisée.
+ */
 export interface Formulaire {
   id: string
+  /** Mode de collecte (absent = fiche papier scannée, données antérieures). */
+  source?: FormulaireSource
+  /** Position GPS relevée au domicile du ménage (saisie directe). */
+  position?: { lat: number; lng: number; precision: number }
   agentId: string
   campagneId: string
   zoneId: string
@@ -250,7 +260,7 @@ export interface Formulaire {
   scanneLe: string
   scannePar: string
   champs: Record<FormulaireChamp, string>
-  /** Indice de confiance de la reconnaissance, par champ (0–1). */
+  /** Indice de confiance de la reconnaissance, par champ (0–1) ; 1 partout pour une saisie directe. */
   confiance: Record<FormulaireChamp, number>
   statut: FormulaireStatut
   traiteLe?: string

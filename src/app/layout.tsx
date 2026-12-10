@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist, JetBrains_Mono, Sora } from "next/font/google"
 import { Providers } from "@/components/providers"
 import "./globals.css"
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
 }
 
-export const viewport = { themeColor: "#0b1b3a" }
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#0b1b3a" }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -66,9 +66,9 @@ export default function View() {
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une action, un lot, une zone…" className="h-9 rounded-xl pl-9" />
           </div>
-          <div className="flex gap-1 rounded-xl border bg-muted/40 p-1">
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1 scrollbar-none">
             {(["all", "dg", "dga", "dgaf", "superviseur", "chef_equipe", "agent"] as const).map((r) => (
-              <button key={r} onClick={() => setRole(r)} className={cn("rounded-lg px-3 py-1 text-xs font-medium", role === r ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+              <button key={r} onClick={() => setRole(r)} className={cn("shrink-0 rounded-lg px-3 py-1 text-xs font-medium whitespace-nowrap", role === r ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                 {r === "all" ? "Tous" : ROLES[r].short}
               </button>
             ))}

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { AlertTriangle, BadgeCheck, CheckCheck, CircleDollarSign, ClipboardCheck, FileSignature, Hourglass, Layers, MessageSquareText, Paperclip, RotateCw, Search, Send, ShieldCheck, Undo2, Wallet, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { useOnip } from "@/lib/store"
@@ -66,6 +66,7 @@ function StaffPay() {
   const [attester, setAttester] = useState<Lot | null>(null)
   const [confirmer, setConfirmer] = useState<Lot | null>(null)
   const [lotId, setLotId] = useState<string | null>(sp.get("lot"))
+  const detailRef = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(sp.get("statut") ? "paiements" : "lots")
   const [statut, setStatut] = useState<PaiementStatut | "all">((sp.get("statut") as PaiementStatut) ?? "all")
   const [camp, setCamp] = useState("all")
@@ -133,7 +134,7 @@ function StaffPay() {
         actions={<ExportMenu name="paiements" title="Paiements des agents" subtitle="Toutes campagnes du périmètre" rows={filtered} columns={cols} />}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={CircleDollarSign} label="Total payé" value={t.paye} format={usd} hint={cdf(t.paye)} accent="bg-emerald-600" />
         <Kpi icon={Hourglass} label="Reste à payer" value={t.reste} format={usd} hint={`${usd(t.attente)} en circuit de validation`} accent="bg-amber-500" />
         <Kpi icon={Layers} label="Lots en circuit" value={pendingLots.length} hint={`${lots.filter((l) => lotAttend(user, l)).length} en attente de votre action`} accent="bg-brand-navy" />
@@ -152,14 +153,18 @@ function StaffPay() {
             <Empty icon={Wallet} title="Aucun lot de paie" text="Les lots sont générés chaque lundi pour la semaine écoulée." />
           ) : (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_1fr]">
-              <div className="card-elevated max-h-[760px] overflow-y-auto p-2">
+              <div className="card-elevated max-h-[50dvh] overflow-y-auto p-2 xl:max-h-[760px]">
                 {sorted.map((l) => {
                   const c = cname(l.campagneId)
                   const mine = lotAttend(user, l)
                   return (
                     <button
                       key={l.id}
-                      onClick={() => setLotId(l.id)}
+                      onClick={() => {
+                        setLotId(l.id)
+                        // Téléphone et tablette : le détail est sous la liste, on l’amène à l’écran.
+                        if (!matchMedia("(min-width: 80rem)").matches) setTimeout(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+                      }}
                       className={cn("relative flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted/60", lot.id === l.id && "bg-accent/70 hover:bg-accent/70")}
                     >
                       {mine && <span className="absolute top-3 left-1 size-1.5 rounded-full bg-brand-gold" />}
@@ -179,7 +184,7 @@ function StaffPay() {
                 })}
               </div>
 
-              <div className="min-w-0 space-y-4">
+              <div ref={detailRef} className="min-w-0 scroll-mt-20 space-y-4">
                 <Panel>
                   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                     <div>
@@ -296,8 +301,8 @@ function StaffPay() {
                 </Panel>
 
                 <Panel title="Détail du lot" subtitle="Calcul par agent selon les barèmes en vigueur">
-                  <div className="-mx-5 max-h-[420px] overflow-auto">
-                    <table className="w-full min-w-[820px] text-sm">
+                  <div className="-mx-4 sm:-mx-5 max-h-[420px] overflow-auto">
+                    <table className="mh-2 mh-3 mh-4 mh-5 mh-6 w-full text-sm md:min-w-[820px]">
                       <thead className="sticky top-0 z-10 bg-card">
                         <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                           <th className="px-5 py-2 font-medium">Agent</th>
@@ -318,6 +323,7 @@ function StaffPay() {
                               <td className="px-5 py-2">
                                 <Link href={`/agents/${p.agentId}`} className="font-medium hover:text-brand-azure">{agentName(a)}</Link>
                                 <span className="block text-[10px] text-muted-foreground">{a && FONCTIONS[a.fonction].label}</span>
+                                <span className="block text-[10px] text-muted-foreground md:hidden">{CANAUX[p.canal].short} · {canalDetail(p)} · {p.jours} j · {p.fiches} fiches</span>
                               </td>
                               <td>
                                 <CanalTag x={p} sub={<span className="font-mono">{a?.telephone}</span>} />
@@ -389,8 +395,8 @@ function StaffPay() {
                 Total : <b className="font-mono text-foreground">{usd(sumBy(filtered, (p) => p.net), true)}</b>
               </span>
             </div>
-            <div className="-mx-5 overflow-x-auto">
-              <table className="w-full min-w-[900px] text-sm">
+            <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+              <table className="mh-2 mh-3 mh-6 w-full text-sm md:min-w-[900px]">
                 <thead>
                   <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-5 pb-2 font-medium">Agent</th>
@@ -409,6 +415,8 @@ function StaffPay() {
                         <td className="px-5 py-2">
                           <Link href={`/agents/${p.agentId}`} className="font-medium hover:text-brand-azure">{agentName(a)}</Link>
                           <span className="block font-mono text-[10px] text-muted-foreground">{a?.matricule}</span>
+                          <span className="block text-[10px] text-muted-foreground md:hidden">{cname(p.campagneId)?.nom} · {p.semaine} · {CANAUX[p.canal].short}</span>
+                          {p.motifEchec && <span className="block text-[10px] text-brand-red md:hidden">{p.motifEchec}</span>}
                         </td>
                         <td className="text-xs">
                           {cname(p.campagneId)?.nom} · <span className="font-mono">{p.semaine}</span>
@@ -417,7 +425,14 @@ function StaffPay() {
                           <CanalTag x={p} />
                         </td>
                         <td className="text-right font-mono font-semibold">{usd(p.net, true)}</td>
-                        <td className="pl-4"><PaiementBadge s={p.statut} /></td>
+                        <td className="pl-4 max-md:pr-4">
+                          <PaiementBadge s={p.statut} />
+                          {p.statut === "echec" && can(user, "relancer") && (
+                            <button className="mt-1 block text-xs text-brand-azure hover:underline md:hidden" onClick={() => { relancerPaiement(p.id); toast.success("Paiement relancé") }}>
+                              Relancer
+                            </button>
+                          )}
+                        </td>
                         <td className="px-5 text-xs">
                           {p.reference ? <span className="font-mono">{p.reference}</span> : p.motifEchec ? <span className="text-brand-red">{p.motifEchec}</span> : <span className="text-muted-foreground">{LOT_STATUT[lots.find((l) => l.id === p.lotId)!.statut].label}</span>}
                           {p.statut === "echec" && can(user, "relancer") && (
@@ -677,8 +692,8 @@ function AgentPay() {
         description={`Versements hebdomadaires — mode de règlement actuel : ${CANAUX[me.canal].label} (${me.canal === "mobile_money" ? `${me.operateur} · ${me.telephone}` : canalDetail(me)}). L’historique indique le mode utilisé pour chaque paiement.`}
         actions={<ExportMenu name={`releve-${me.matricule}`} title={`Relevé de paiements — ${agentName(me)}`} subtitle={`${me.matricule} · ${c?.code ?? ""}`} rows={sorted} columns={payColumns(agents, campagnes)} label="Mon relevé" />}
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Kpi icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => usd(n, true)} hint={cdf(t.paye)} accent="bg-emerald-600" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Kpi className="col-span-2 sm:col-span-1" icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => usd(n, true)} hint={cdf(t.paye)} accent="bg-emerald-600" />
         <Kpi icon={Hourglass} label="En attente" value={t.attente} format={(n) => usd(n, true)} hint="Lot en circuit de validation" accent="bg-amber-500" />
         <Kpi icon={AlertTriangle} label="À relancer" value={t.echec} format={(n) => usd(n, true)} hint={t.nEchec ? "Contactez votre superviseur" : "Aucun échec"} accent="bg-brand-red" />
       </div>

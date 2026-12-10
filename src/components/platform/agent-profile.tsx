@@ -112,7 +112,7 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={FileCheck2} label="Fiches validées" value={a.fiches} format={num} hint={a.joursPrestes ? `${(a.fiches / a.joursPrestes).toFixed(1).replace(".", ",")} fiches / jour` : "—"} accent="bg-brand-navy" />
         <Kpi icon={CalendarDays} label="Jours prestés" value={a.joursPrestes} hint={`Au registre depuis le ${fmtDate(a.importLe ?? a.recruteLe)}`} accent="bg-brand-azure" />
         <Kpi icon={CircleDollarSign} label="Total perçu" value={t.paye} format={(n) => usd(n, true)} hint={cdf(t.paye)} accent="bg-emerald-600" />
@@ -245,8 +245,8 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
         {pays.length === 0 ? (
           <Empty icon={CircleDollarSign} title="Aucun paiement" text="Le premier versement intervient après la première semaine de terrain." />
         ) : (
-          <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+          <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+            <table className="mh-2 mh-3 mh-4 mh-5 mh-6 mh-7 mh-9 mh-11 w-full text-sm md:min-w-[820px]">
               <thead>
                 <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 pb-2 font-medium">Semaine</th>
@@ -268,6 +268,8 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
                     <td className="px-5 py-2.5">
                       <span className="font-mono text-xs font-semibold">{p.semaine}</span>
                       <span className="block text-[10px] text-muted-foreground">{lots.find((l) => l.id === p.lotId)?.periode}</span>
+                      <span className="block text-[10px] text-muted-foreground md:hidden">{p.jours} j · {p.fiches} fiches · {CANAUX[p.canal].short}</span>
+                      {p.motifEchec && <span className="block text-[10px] text-brand-red md:hidden">{p.motifEchec}</span>}
                     </td>
                     <td className="text-right font-mono text-xs">{p.jours}</td>
                     <td className="text-right font-mono text-xs">{p.fiches}</td>
@@ -277,7 +279,14 @@ export function AgentProfile({ agentId, back = true }: { agentId: string; back?:
                     <td className="text-right font-mono text-xs text-brand-red">{p.retenue ? `−${usd(p.retenue, true)}` : "—"}</td>
                     <td className="text-right font-mono text-sm font-semibold">{usd(p.net, true)}</td>
                     <td className="pl-4"><CanalTag x={p} /></td>
-                    <td className="pl-4"><PaiementBadge s={p.statut} /></td>
+                    <td className="pl-4 max-md:pr-4">
+                      <PaiementBadge s={p.statut} />
+                      {isMe && (
+                        <button className="mt-1 block text-[11px] text-brand-azure hover:underline md:hidden" onClick={() => setAnomalie(p)}>
+                          Signaler
+                        </button>
+                      )}
+                    </td>
                     <td className="px-5 text-xs">
                       {p.reference ? (
                         <span className="font-mono text-[11px]">{p.reference}</span>

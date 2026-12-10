@@ -108,7 +108,7 @@ export default function View() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={BookUser} label="Agents au registre" value={agents.length} hint={`${agents.filter((a) => a.source === "import").length} issus d’un import`} accent="bg-brand-navy" />
         <Kpi icon={UserCheck} label="Affectation active" value={actifs.length} hint={`${agents.filter((a) => situation(a) === "suspendue").length} suspendue(s)`} accent="bg-emerald-600" />
         <Kpi icon={Users} label="Disponibles" value={dispo.length} hint="Sans affectation en cours" accent="bg-brand-azure" />
@@ -148,8 +148,8 @@ export default function View() {
         {list.length === 0 ? (
           <Empty icon={BookUser} title="Aucun agent" text="Aucune fiche ne correspond à ces critères." />
         ) : (
-          <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[1080px] text-sm">
+          <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+            <table className="mh-3 mh-4 mh-5 w-full text-sm md:min-w-[1080px]">
               <thead>
                 <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="w-10 px-5 pb-2">
@@ -186,6 +186,7 @@ export default function View() {
                               {homonymes.has(a.id) && <Pill tone="bg-amber-500/12 text-amber-800 dark:text-amber-300" className="px-1.5 text-[10px]">homonyme</Pill>}
                             </span>
                             <span className="font-mono text-[10px] text-muted-foreground">{a.id} · recr. {a.identifiant}</span>
+                            <span className="block text-[11px] text-muted-foreground md:hidden">{FONCTIONS[a.fonction].label} · {x && c ? `${c.code} · ${z?.nom ?? ""}` : "jamais affecté"}</span>
                           </span>
                         </Link>
                       </td>
@@ -302,7 +303,7 @@ function ImportDialog() {
                 <div className="rounded-xl border p-3"><div className="font-heading text-xl font-bold text-brand-red">{erreurs.length}</div>ligne(s) rejetée(s)</div>
               </div>
               <div className="max-h-72 overflow-y-auto rounded-xl border">
-                <table className="w-full text-xs">
+                <table className="mh-2 w-full text-xs">
                   <thead className="sticky top-0 bg-card">
                     <tr className="border-b text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                       <th className="px-3 py-2">Ligne</th><th className="py-2">Identifiant</th><th className="py-2">Agent</th><th className="px-3 py-2">Contrôles</th>

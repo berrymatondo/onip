@@ -237,6 +237,21 @@
   }
 }
 
+
+/* Téléphones : colonnes secondaires masquées dans les tableaux (« mh-N » = masquer la N-ième colonne sous 768 px). */
+@media (width < 48rem) {
+  .mh-2 > * > tr > :nth-child(2) { display: none; }
+  .mh-3 > * > tr > :nth-child(3) { display: none; }
+  .mh-4 > * > tr > :nth-child(4) { display: none; }
+  .mh-5 > * > tr > :nth-child(5) { display: none; }
+  .mh-6 > * > tr > :nth-child(6) { display: none; }
+  .mh-7 > * > tr > :nth-child(7) { display: none; }
+  .mh-8 > * > tr > :nth-child(8) { display: none; }
+  .mh-9 > * > tr > :nth-child(9) { display: none; }
+  .mh-10 > * > tr > :nth-child(10) { display: none; }
+  .mh-11 > * > tr > :nth-child(11) { display: none; }
+}
+
 @media print {
   .no-print { display: none !important; }
   body { background: white !important; }

@@ -56,7 +56,7 @@ const ROLE_DETAIL: Record<Role, { missions: string[]; pages: string[] }> = {
       "Valide les lots soumis par les superviseurs, ou les renvoie avec une note motivant les corrections.",
       "Confie chaque groupe d’agents à un superviseur ; consulte le suivi budgétaire et le journal.",
     ],
-    pages: ["Tableau de bord", "Campagnes", "Zones & avancement", "Formulaires papier", "Registre des agents", "Agents en campagne", "Groupes & équipes", "Suivi budgétaire", "Paie & paiements", "Catégories & barèmes (lecture)", "Exports", "Interopérabilité", "Journal"],
+    pages: ["Tableau de bord", "Campagnes", "Zones & avancement", "Recensement des ménages", "Registre des agents", "Agents en campagne", "Groupes & équipes", "Suivi budgétaire", "Paie & paiements", "Catégories & barèmes (lecture)", "Exports", "Interopérabilité", "Journal"],
   },
   dgaf: {
     missions: [
@@ -74,16 +74,16 @@ const ROLE_DETAIL: Record<Role, { missions: string[]; pages: string[] }> = {
       "Atteste la fin des travaux dans les zones, joint les fiches de présence transmises par les chefs d’équipe et soumet le lot au DGA ; corrige et resoumet un lot renvoyé.",
       "Met à jour le statut des zones : en préparation, en cours, terminée.",
     ],
-    pages: ["Tableau de bord", "Campagnes", "Zones & avancement", "Formulaires papier", "Registre des agents", "Agents en campagne", "Groupes & équipes", "Suivi budgétaire", "Paie & paiements", "Exports"],
+    pages: ["Tableau de bord", "Campagnes", "Zones & avancement", "Recensement des ménages", "Registre des agents", "Agents en campagne", "Groupes & équipes", "Suivi budgétaire", "Paie & paiements", "Exports"],
   },
   chef_equipe: {
     missions: [
       "Encadre son équipe, entre le superviseur et les agents de terrain ; voit les agents et les zones de son équipe.",
-      "Valide les formulaires papier scannés et digitalisés par ses agents (ou les rejette avec un motif) : la validation soumet les données.",
+      "Valide les fiches de recensement de ses agents — saisies directement dans l’application ou papier scannées — ou les rejette avec un motif : la validation soumet les données.",
       "Transmet chaque semaine la fiche de présence de son équipe au superviseur.",
       "Met à jour l’avancement de ses zones et suit ses propres paiements.",
     ],
-    pages: ["Tableau de bord", "Zones & avancement", "Formulaires papier", "Mon équipe", "Ma fiche agent", "Mes paiements"],
+    pages: ["Tableau de bord", "Zones & avancement", "Recensement des ménages", "Mon équipe", "Ma fiche agent", "Mes paiements"],
   },
   agent: {
     missions: [
@@ -92,7 +92,7 @@ const ROLE_DETAIL: Record<Role, { missions: string[]; pages: string[] }> = {
       "Suit ses paiements et télécharge son relevé ; signale une anomalie.",
       "Peut travailler hors connexion : les saisies sont synchronisées au retour du réseau.",
     ],
-    pages: ["Tableau de bord (espace personnel)", "Mes zones", "Formulaires papier", "Ma fiche agent", "Mes paiements"],
+    pages: ["Tableau de bord (espace personnel)", "Mes zones", "Recensement des ménages", "Ma fiche agent", "Mes paiements"],
   },
 }
 
@@ -112,7 +112,7 @@ const CAN_LABEL: Record<keyof typeof CAN, string> = {
   approuverLot: "Approuver les montants d’un lot",
   confirmerPaiement: "Confirmer les paiements exécutés hors plateforme",
   relancer: "Reprendre un paiement en échec",
-  scannerFormulaire: "Scanner un formulaire papier",
+  scannerFormulaire: "Recenser un ménage (saisie directe ou scan papier)",
   validerFormulaire: "Valider un formulaire digitalisé",
   exporter: "Exporter rapports et données (Excel, Word, PDF, CSV, JSON)",
 }
@@ -162,7 +162,7 @@ const PARCOURS: { role: Role; titre: string; etapes: { t: string; d: string; hre
     role: "chef_equipe",
     titre: "Le rôle du chef d’équipe",
     etapes: [
-      { t: "Valider les formulaires papier", d: "« Formulaires papier » : comparer le scan et le formulaire pré-rempli, corriger les champs signalés, puis « Valider et soumettre » (ou rejeter avec un motif).", href: "/formulaires?as=u-ag2" },
+      { t: "Valider les fiches de recensement", d: "« Recensement » : ouvrir chaque fiche (saisie directe ou scan), comparer avec le scan le cas échéant, corriger les champs signalés, puis « Valider et soumettre » (ou rejeter avec un motif).", href: "/formulaires?as=u-ag2" },
       { t: "Transmettre la fiche de présence", d: "« Mes paiements » → « Fiches de présence » : transmettre la fiche de l’équipe au superviseur pour le lot de la semaine.", href: "/paie?as=u-ag2" },
       { t: "Suivre son équipe", d: "« Mon équipe » et « Zones & avancement » : agents, synchronisations, avancement des zones.", href: "/agents?as=u-ag2" },
     ],
@@ -172,7 +172,8 @@ const PARCOURS: { role: Role; titre: string; etapes: { t: string; d: string; hre
     titre: "Le quotidien d’un agent terrain",
     etapes: [
       { t: "Ouvrir son espace personnel", d: "Fiches validées, jours prestés, total perçu et montant en attente.", href: "/tableau-de-bord?as=u-ag1" },
-      { t: "Scanner un formulaire papier", d: "« Formulaires papier » → « Scanner un formulaire » : photo de la fiche, digitalisation en formulaire pré-rempli, vérification des champs signalés, envoi au chef d’équipe. Fonctionne hors connexion.", href: "/formulaires?as=u-ag1" },
+      { t: "Recenser un ménage", d: "« Recensement » → « Recenser un ménage » : saisie de la fiche auprès du ménage, relevé GPS du domicile (facultatif), envoi au chef d’équipe ; « Envoyer et recenser le suivant » enchaîne les ménages de la même avenue. Fonctionne hors connexion.", href: "/formulaires?as=u-ag1" },
+      { t: "Scanner une fiche papier", d: "« Recensement » → « Scanner une fiche papier » : photo de la fiche, lecture automatique gratuite (OCR dans le navigateur), vérification des champs signalés, envoi au chef d’équipe.", href: "/formulaires?as=u-ag1" },
       { t: "Suivre son paiement", d: "« Mes paiements » montre l’étape du lot en cours (attestation, validation, approbation, paiement, confirmation) et l’historique.", href: "/paie?as=u-ag1" },
       { t: "Signaler une anomalie", d: "Dans « Ma fiche agent », bouton de signalement sur un paiement.", href: "/ma-fiche?as=u-ag1" },
     ],
@@ -421,16 +422,18 @@ const PAGES: PageDoc[] = [
   },
   {
     route: "/formulaires",
-    titre: "Formulaires papier",
+    titre: "Recensement des ménages",
     icon: FileDown,
     acces: ["dga", "superviseur", "chef_equipe", "agent"],
-    objectif: "Intégrer le recensement réalisé sur formulaire papier : scan, digitalisation en formulaire pré-rempli, validation par le chef d’équipe.",
+    objectif: "Recenser les ménages directement dans l’application ou sur fiche papier scannée, puis faire valider chaque fiche par le chef d’équipe.",
     contenu: [
-      "L’agent (ou le chef d’équipe) photographie la fiche ; la plateforme la digitalise et pré-remplit le formulaire, avec un indice de confiance par champ. Les champs sous le seuil sont surlignés pour vérification.",
+      "Saisie directe : l’agent remplit la fiche auprès du ménage (chef de ménage, adresse, taille, téléphone, logement, date) et peut relever la position GPS du domicile. Des contrôles bloquent les fiches incomplètes ou incohérentes (taille 1 à 40, date non future…).",
+      "Fiche papier : l’agent (ou le chef d’équipe) photographie la fiche ; un OCR gratuit exécuté dans le navigateur pré-remplit le formulaire, avec un indice de confiance par champ. Les champs sous le seuil sont surlignés pour vérification.",
+      "Les deux modes sont distingués sur chaque fiche (« Saisie directe » / « Papier scanné ») et filtrables.",
       "Le chef d’équipe compare le scan et le formulaire, corrige si besoin, puis valide : le ménage est ajouté à l’avancement de la zone et aux fiches de l’agent. Il peut aussi rejeter avec un motif.",
       "Fonctionne hors connexion : le formulaire est conservé sur l’appareil et synchronisé au retour du réseau.",
     ],
-    actions: ["« Scanner un formulaire » (agent, chef d’équipe).", "« Valider et soumettre » ou « Rejeter » (chef d’équipe)."],
+    actions: ["« Recenser un ménage » et « Scanner une fiche papier » (agent, chef d’équipe).", "« Valider et soumettre » ou « Rejeter » (chef d’équipe)."],
     lien: "/formulaires",
   },
   {

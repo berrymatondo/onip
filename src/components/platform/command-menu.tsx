@@ -22,7 +22,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     { href: "/zones", label: "Zones & avancement", icon: MapIcon, show: true },
     { href: "/registre", label: "Registre des agents", icon: Users, show: staff },
     { href: "/agents", label: user.role === "chef_equipe" ? "Mon équipe" : "Agents en campagne", icon: Users, show: staff || user.role === "chef_equipe" },
-    { href: "/formulaires", label: "Formulaires papier", icon: FileDown, show: user.role !== "dg" && user.role !== "dgaf" },
+    { href: "/formulaires", label: "Recensement des ménages", icon: FileDown, show: user.role !== "dg" && user.role !== "dgaf" },
     { href: "/budget", label: "Suivi budgétaire", icon: Wallet, show: staff },
     { href: "/groupes", label: "Groupes & équipes", icon: UsersRound, show: staff },
     { href: "/ma-fiche", label: "Ma fiche agent", icon: UserRound, show: !staff },

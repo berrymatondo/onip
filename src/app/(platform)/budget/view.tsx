@@ -84,7 +84,7 @@ export default function View() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Landmark} label="Budget alloué" value={total.budget} format={usd} hint={`${communes.length} commune(s) · ${zs.length} quartier(s)`} accent="bg-brand-navy" />
         <Kpi icon={Users} label="Coût prévisionnel des agents" value={total.prevision} format={usd} hint={`${pct(total.budget ? total.prevision / total.budget : 0)} du budget · ${num(total.agents)} agent(s)`} accent="bg-brand-azure" />
         <Kpi icon={Wallet} label="Montant payé" value={total.paye} format={usd} hint={`dont ${usd(total.frais)} de frais mobile money`} accent="bg-emerald-600" />
@@ -105,15 +105,15 @@ export default function View() {
         {communes.length === 0 ? (
           <Empty icon={CircleDollarSign} title="Aucune donnée" text="Aucun quartier dans ce périmètre." />
         ) : (
-          <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
+          <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+            <table className="mh-3 mh-4 mh-6 w-full text-sm md:min-w-[980px]">
               <thead>
                 <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 pb-2 font-medium">Commune · quartier</th>
-                  <th className="pb-2 text-right font-medium">Budget alloué</th>
+                  <th className="pb-2 text-right font-medium">Budget<span className="max-md:hidden"> alloué</span></th>
                   <th className="pb-2 text-right font-medium">Coût prévisionnel</th>
                   <th className="pb-2 text-right font-medium">Payé</th>
-                  <th className="pb-2 text-right font-medium">Solde disponible</th>
+                  <th className="pr-4 pb-2 text-right font-medium md:pr-0">Solde<span className="max-md:hidden"> disponible</span></th>
                   <th className="w-44 px-5 pb-2 font-medium">Consommation</th>
                 </tr>
               </thead>
@@ -137,7 +137,7 @@ export default function View() {
                           const l = budgetZones([z], affectations, paiements, categories)
                           return (
                             <tr key={z.id} className="border-b text-xs last:border-0 hover:bg-muted/30">
-                              <td className="py-2 pr-2 pl-12">
+                              <td className="py-2 pr-2 pl-9 md:pl-12">
                                 {z.nom}
                                 {camp === "all" && <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">{camps(z)?.code}</span>}
                                 <span className="ml-1.5 text-[10px] text-muted-foreground">· {l.agents} agent(s)</span>
@@ -208,7 +208,7 @@ function Cells({ l, skipBudget }: { l: LigneBudget; skipBudget?: boolean }) {
         {usd(l.paye)}
         {l.frais > 0 && <span className="block text-[10px] font-normal text-muted-foreground">dont frais {usd(l.frais, true)}</span>}
       </td>
-      <td className={cn("text-right font-mono", l.solde < 0 ? "text-brand-red" : "text-emerald-700 dark:text-emerald-400")}>{usd(l.solde)}</td>
+      <td className={cn("pr-4 text-right font-mono md:pr-0", l.solde < 0 ? "text-brand-red" : "text-emerald-700 dark:text-emerald-400")}>{usd(l.solde)}</td>
       <td className="px-5">
         <div className="flex items-center gap-2">
           <Meter value={conso} color={conso > 1 ? "var(--brand-red)" : "var(--series-3)"} />

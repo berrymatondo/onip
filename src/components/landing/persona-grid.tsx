@@ -13,8 +13,8 @@ const PERSONAS: { id: string; role: Role; points: string[]; tone: string }[] = [
   { id: "u-dga", role: "dga", tone: "from-brand-azure to-[#0a53b8]", points: ["Création des campagnes par commune", "Registre central et affectations", "Validation des lots de paie"] },
   { id: "u-dgaf", role: "dgaf", tone: "from-emerald-600 to-emerald-800", points: ["Budgets par quartier et par commune", "Barèmes rattachés aux agents", "Confirmation des paiements"] },
   { id: "u-sup1", role: "superviseur", tone: "from-cyan-600 to-teal-700", points: ["Statut des zones (préparation → terminée)", "Affectation des agents du registre", "Attestation de fin des travaux"] },
-  { id: "u-ag2", role: "chef_equipe", tone: "from-orange-500 to-amber-700", points: ["Validation des formulaires papier", "Fiches de présence de l’équipe", "Avancement de ses zones"] },
-  { id: "u-ag1", role: "agent", tone: "from-amber-500 to-orange-600", points: ["Scan des formulaires papier", "Mes zones, même hors connexion", "Historique de mes paiements"] },
+  { id: "u-ag2", role: "chef_equipe", tone: "from-orange-500 to-amber-700", points: ["Validation des fiches de recensement", "Fiches de présence de l’équipe", "Avancement de ses zones"] },
+  { id: "u-ag1", role: "agent", tone: "from-amber-500 to-orange-600", points: ["Recensement dans l’app ou sur papier scanné", "Mes zones, même hors connexion", "Historique de mes paiements"] },
 ]
 
 export function PersonaGrid() {

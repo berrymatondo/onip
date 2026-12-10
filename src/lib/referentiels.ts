@@ -30,13 +30,13 @@ export const ROLES: Record<Role, { label: string; short: string; description: st
   chef_equipe: {
     label: "Chef d’équipe",
     short: "Chef d’équipe",
-    description: "Encadre une équipe d’agents de terrain, met à jour l’avancement de ses zones, valide les formulaires papier digitalisés et transmet les fiches de présence au superviseur.",
+    description: "Encadre une équipe d’agents de terrain, met à jour l’avancement de ses zones, valide les fiches de recensement (saisies dans l’application ou papier scanné) et transmet les fiches de présence au superviseur.",
     perimetre: "Son équipe",
   },
   agent: {
     label: "Agent terrain",
     short: "Agent",
-    description: "Consulte ses zones, scanne ses formulaires papier, suit son activité et l’historique de ses paiements.",
+    description: "Consulte ses zones, recense les ménages dans l’application ou scanne ses fiches papier, suit son activité et l’historique de ses paiements.",
     perimetre: "Espace personnel",
   },
 }

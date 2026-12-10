@@ -12,7 +12,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <TooltipProvider delayDuration={200}>
         {children}
-        <Toaster position="bottom-right" richColors closeButton />
+        <Toaster position="bottom-right" richColors closeButton mobileOffset={{ bottom: "calc(5.25rem + env(safe-area-inset-bottom))" }} />
       </TooltipProvider>
     </ThemeProvider>
   )

@@ -1,6 +1,7 @@
 import type { Activite, Affectation, Agent, Campagne, Canal, Evenement, Fonction, Formulaire, FormulaireChamp, Groupe, Lot, LotStatut, Operateur, Paiement, PieceType, Zone, ZoneStatut } from "./types"
 import { BANQUES, CATEGORIES, OPERATEURS } from "./referentiels"
 import { DAY, addDays, isoWeek, periodLabel, startOfWeek } from "./format"
+import { zoneLatLng } from "./geo"
 
 /** Générateur pseudo-aléatoire déterministe (mêmes données à chaque réinitialisation). */
 function rng(seed: number) {
@@ -414,24 +415,30 @@ export function createSeed(now = Date.now()) {
     })
   })
 
-  // Formulaires papier scannés (équipe du chef d’équipe de démonstration).
+  // Ménages recensés par l’équipe du chef d’équipe de démonstration : fiches papier scannées et saisies directes.
   const chefAg = agents.find((a) => a.id === "AG-0029")!
   const equipe = agents.filter((a) => a.groupeId === chefAg.groupeId && a.fonction === "recenseur").slice(0, 5)
   const zEq = zones.filter((z) => z.groupeId === chefAg.groupeId)
   const AVENUES = ["Av. Kasa-Vubu", "Av. de l’Université", "Av. Kianza", "Av. Mbuji-Mayi", "Av. Bongolo", "Av. des Poids Lourds", "Av. Lumbu", "Av. Nzolana"]
   const LOGEMENTS = ["Maison individuelle", "Parcelle partagée", "Appartement", "Habitat précaire"]
-  for (let k = 0; k < 9 && equipe.length; k++) {
+  for (let k = 0; k < 13 && equipe.length; k++) {
     const ag = equipe[k % equipe.length]
-    const statut = k < 5 ? "a_valider" : k < 8 ? "valide" : "rejete"
+    const statut = k < 7 ? "a_valider" : k < 12 ? "valide" : "rejete"
+    // Une fiche sur trois est saisie directement dans l’application (pas de lecture automatique).
+    const saisie = k % 3 === 1
+    const zone = zEq[k % Math.max(1, zEq.length)]
     const conf = (): number => Math.round((r() < 0.18 ? between(0.45, 0.79) : between(0.82, 0.99)) * 100) / 100
     const champs: Record<FormulaireChamp, string> = {
       chefMenage: `${pick(NOMS)} ${pick(NOMS)} ${pick([...PRENOMS_F, ...PRENOMS_M])}`, sexeChef: r() < 0.4 ? "F" : "M", avenue: pick(AVENUES), numero: String(Math.floor(between(1, 240))),
       tailleMenage: String(Math.floor(between(2, 11))), telephone: `+243 ${pick(["81", "84", "97", "99"])} ${Math.floor(between(100, 999))} ${Math.floor(between(1000, 9999))}`,
       typeLogement: pick(LOGEMENTS), dateCollecte: new Date(now - (3 + k * 5) * 3600_000).toISOString().slice(0, 10),
     }
-    const confiance = Object.fromEntries(Object.keys(champs).map((c) => [c, conf()])) as Record<FormulaireChamp, number>
+    const confiance = Object.fromEntries(Object.keys(champs).map((c) => [c, saisie ? 1 : conf()])) as Record<FormulaireChamp, number>
+    const centre = zone ? zoneLatLng(zone) : undefined
     formulaires.push({
-      id: `FP-${String(k + 1).padStart(4, "0")}`, agentId: ag.id, campagneId: chefAg.campagneId, zoneId: zEq[k % Math.max(1, zEq.length)]?.id ?? "", groupeId: chefAg.groupeId,
+      id: `${saisie ? "SD" : "FP"}-${String(k + 1).padStart(4, "0")}`, agentId: ag.id, campagneId: chefAg.campagneId, zoneId: zone?.id ?? "", groupeId: chefAg.groupeId,
+      source: saisie ? "saisie" : "scan",
+      position: saisie && centre ? { lat: centre[0] + between(-0.003, 0.003), lng: centre[1] + between(-0.003, 0.003), precision: Math.round(between(4, 18)) } : undefined,
       // Scans échelonnés dans le passé (jamais postérieurs à l’heure courante).
       scanneLe: new Date(now - (2 + k * 5) * 3600_000).toISOString(), scannePar: ag.id, champs, confiance, statut,
       traiteLe: statut !== "a_valider" ? new Date(now - (1 + k * 5) * 3600_000).toISOString() : undefined, traitePar: statut !== "a_valider" ? "AG-0029" : undefined,

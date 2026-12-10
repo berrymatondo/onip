@@ -163,8 +163,8 @@ export default function View() {
         {list.length === 0 ? (
           <Empty icon={MapPin} title="Aucune zone" text="Modifiez les filtres." />
         ) : (
-          <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+          <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+            <table className="mh-2 mh-3 mh-4 mh-5 w-full text-sm md:min-w-[820px]">
               <thead>
                 <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 pb-2 font-medium">Zone</th>
@@ -191,6 +191,13 @@ export default function View() {
                           <MapPin className="size-3.5 text-muted-foreground" /> {z.nom}
                         </button>
                         <div className="pl-5 text-[11px] text-muted-foreground">maj {fromNow(z.majLe)}</div>
+                        <div className="mt-1.5 pl-5 md:hidden">
+                          <div className="flex items-center gap-2">
+                            <Meter value={cov} color={ZONE_STATUT[z.statut].color} className="w-20" />
+                            <span className="font-mono text-[11px] font-semibold whitespace-nowrap">{pct(cov)}</span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">{num(z.menagesRecenses)} / {num(z.objectifMenages)} ménages</div>
+                        </div>
                       </td>
                       <td>
                         {isAgent ? (
@@ -222,7 +229,7 @@ export default function View() {
                               toast.success(`${z.nom} : ${ZONE_STATUT[v as ZoneStatut].label}`)
                             }}
                           >
-                            <SelectTrigger size="sm" className="h-8 w-40 rounded-lg text-xs">
+                            <SelectTrigger size="sm" className="h-8 w-34 rounded-lg text-xs sm:w-40">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

@@ -364,11 +364,16 @@ export const useOnip = create<State>()(
 
         ajouterFormulaire: (f) => {
           const u = me()
-          const id = `FP-${Date.now().toString(36).toUpperCase()}`
+          const id = `${f.source === "saisie" ? "SD" : "FP"}-${Date.now().toString(36).toUpperCase()}`
           // Les aperçus d’image sont conservés pour les 25 formulaires les plus récents (stockage local limité).
           const anciens = get().formulaires.map((x, i) => (i >= 24 && x.statut !== "a_valider" ? { ...x, image: undefined } : x))
           set({ formulaires: [{ ...f, id, statut: "a_valider", scanneLe: new Date().toISOString(), scannePar: u.agentId ?? u.id }, ...anciens] })
-          push({ action: `Formulaire papier ${id} scanné et digitalisé — à valider par le chef d’équipe`, cible: id, lien: "/formulaires", pour: ["chef_equipe"] })
+          push({
+            action: f.source === "saisie" ? `Ménage ${id} recensé par saisie directe — à valider par le chef d’équipe` : `Formulaire papier ${id} scanné et digitalisé — à valider par le chef d’équipe`,
+            cible: id,
+            lien: "/formulaires",
+            pour: ["chef_equipe"],
+          })
           return id
         },
         validerFormulaire: (id, champs) => {
@@ -390,12 +395,12 @@ export const useOnip = create<State>()(
     {
       name: "onip-pilotage-demo-v1",
       storage: createJSONStorage(() => localStorage),
-      version: 5,
+      version: 6,
       migrate: (persisted, version) => {
         let s = persisted as State
         // v4 : registre central, affectations, budgets par quartier, nouveau circuit de paie, formulaires papier.
         // Données de démonstration régénérées ; préférences (profil, carte, menu) conservées.
-        if (version < 5 && s) s = { ...s, ...createSeed(), enAttente: [], derniereSynchro: new Date().toISOString() }
+        if (version < 6 && s) s = { ...s, ...createSeed(), enAttente: [], derniereSynchro: new Date().toISOString() }
         return s
       },
     }

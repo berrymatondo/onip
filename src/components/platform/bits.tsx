@@ -48,10 +48,10 @@ export function CampagneBadge({ s }: { s: CampagneStatut }) {
 
 export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:gap-4 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-azure">{eyebrow}</div>}
-        <h1 className="text-2xl font-bold md:text-3xl">{title}</h1>
+        <h1 className="text-[1.6rem] leading-tight font-bold sm:text-2xl md:text-3xl">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -61,14 +61,14 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
 
 export function Panel({ title, subtitle, actions, children, className }: { title?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("card-elevated min-w-0 p-5", className)}>
+    <section className={cn("card-elevated min-w-0 p-4 sm:p-5", className)}>
       {(title || actions) && (
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div className="min-w-[min(12rem,100%)] flex-1">
             {title && <h2 className="font-heading text-base font-semibold">{title}</h2>}
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       {children}
@@ -77,25 +77,25 @@ export function Panel({ title, subtitle, actions, children, className }: { title
 }
 
 export function Kpi({
-  icon: Icon, label, value, hint, accent, href, suffix, decimals, format,
-}: { icon: React.ElementType; label: string; value: number; hint?: React.ReactNode; accent: string; href?: string; suffix?: string; decimals?: number; format?: (n: number) => string }) {
+  icon: Icon, label, value, hint, accent, href, suffix, decimals, format, className,
+}: { className?: string; icon: React.ElementType; label: string; value: number; hint?: React.ReactNode; accent: string; href?: string; suffix?: string; decimals?: number; format?: (n: number) => string }) {
   const body = (
     <>
       <div className={cn("absolute -top-8 -right-8 size-24 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30", accent)} />
       <div className="flex items-start justify-between">
-        <div className={cn("grid size-10 place-items-center rounded-xl text-white shadow-sm", accent)}>
-          <Icon className="size-[18px]" />
+        <div className={cn("grid size-8 place-items-center rounded-lg text-white shadow-sm sm:size-10 sm:rounded-xl", accent)}>
+          <Icon className="size-4 sm:size-[18px]" />
         </div>
         {href && <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />}
       </div>
-      <div className="mt-4 font-heading text-[1.7rem] leading-tight font-bold tabular-nums">
+      <div className="mt-3 font-heading text-[1.2rem] leading-tight font-bold tabular-nums sm:mt-4 sm:text-[1.7rem]">
         {format ? format(value) : <AnimatedNumber value={value} suffix={suffix} decimals={decimals} />}
       </div>
-      <div className="mt-0.5 text-sm font-medium">{label}</div>
-      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+      <div className="mt-0.5 text-[13px] leading-snug font-medium sm:text-sm">{label}</div>
+      {hint && <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">{hint}</div>}
     </>
   )
-  const cls = "card-elevated group relative block min-w-0 overflow-hidden p-5 transition-transform hover:-translate-y-0.5"
+  const cls = cn("card-elevated group relative block min-w-0 overflow-hidden p-3.5 transition-transform sm:p-5 hover:-translate-y-0.5", className)
   return href ? <Link href={href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>
 }
 

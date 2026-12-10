@@ -88,7 +88,7 @@ export default function View() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Users} label="Personnes mobilisées" value={agents.length} hint={`${campagnes.length} campagne(s)`} accent="bg-brand-navy" />
         <Kpi icon={UserCheck} label="Agents actifs" value={actifs.length} hint={`${agents.filter((a) => a.statut === "suspendu").length} suspendu(s)`} accent="bg-emerald-600" />
         <Kpi icon={Venus} label="Taux de féminisation" value={agents.length ? femmes / agents.length : 0} format={(n) => pct(n)} hint={`${femmes} femmes`} accent="bg-pink-600" />
@@ -130,8 +130,8 @@ export default function View() {
         {list.length === 0 ? (
           <Empty icon={UserRound} title="Aucun agent" text="Aucun agent ne correspond à ces critères." />
         ) : (
-          <div className="-mx-5 overflow-x-auto">
-            <table className="w-full min-w-[980px] text-sm">
+          <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+            <table className="mh-2 mh-3 mh-4 mh-5 mh-6 mh-7 w-full text-sm md:min-w-[980px]">
               <thead>
                 <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 pb-2 font-medium">Agent</th>
@@ -159,6 +159,9 @@ export default function View() {
                           <span>
                             <span className="block font-medium group-hover:text-brand-azure">{agentName(a)}</span>
                             <span className="font-mono text-[10px] text-muted-foreground">{a.id} · {a.identifiant}</span>
+                            <span className={cn("block text-[11px] md:hidden", st ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+                              {FONCTIONS[a.fonction].label} · {num(a.fiches)} fiches · sync {fromNow(a.derniereSync)}
+                            </span>
                           </span>
                         </Link>
                       </td>

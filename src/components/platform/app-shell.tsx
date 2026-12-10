@@ -7,7 +7,7 @@ import { useTheme } from "next-themes"
 import { motion } from "motion/react"
 import {
   Bell, BookOpen, Check, ChevronsUpDown, FileDown, History, LayoutDashboard, LogOut, Map as MapIcon, Menu, Moon, Network, PanelLeftClose, PanelLeftOpen,
-  RotateCcw, Scale, Search, Sun, UserRound, Users, UsersRound, Wallet, Flag, BookUser, PiggyBank, ScanLine, Wifi, WifiOff, SignalLow, RefreshCw, CloudUpload,
+  RotateCcw, Scale, Search, Sun, UserRound, Users, UsersRound, Wallet, Flag, BookUser, PiggyBank, ClipboardPen, Wifi, WifiOff, SignalLow, RefreshCw, CloudUpload,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -44,7 +44,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/campagnes", label: "Campagnes", icon: Flag, roles: STAFF },
       { href: "/zones", label: "Zones & avancement", icon: MapIcon, agentLabel: "Mes zones" },
-      { href: "/formulaires", label: "Formulaires papier", icon: ScanLine, badge: "formulaires", roles: ["dga", "superviseur", "chef_equipe", "agent"] },
+      { href: "/formulaires", label: "Recensement", icon: ClipboardPen, badge: "formulaires", roles: ["dga", "superviseur", "chef_equipe", "agent"] },
     ],
   },
   {
@@ -78,8 +78,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ]
 
-function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () => void; collapsed?: boolean; onToggle?: () => void }) {
-  const pathname = usePathname()
+/** Compteurs affichés sur les liens « Paie » (lots à traiter) et « Recensement » (fiches à valider). */
+function useNavBadges() {
   const user = useCurrentUser()
   const lots = useOnip((s) => s.lots)
   const groupes = useOnip((s) => s.groupes)
@@ -94,6 +94,64 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
     const g = agents.find((a) => a.id === user.agentId)?.groupeId
     return formulaires.filter((f) => f.groupeId === g && f.statut === "a_valider").length
   }, [formulaires, agents, user])
+  return (b?: NavItem["badge"]) => (b === "lots" ? pending : b === "formulaires" ? aValider : 0)
+}
+
+const ALL_ITEMS = NAV.flatMap((g) => g.items)
+
+/** Raccourcis de la barre de navigation basse (téléphone), par profil. */
+const BOTTOM: Record<Role, string[]> = {
+  dg: ["/tableau-de-bord", "/campagnes", "/paie", "/budget"],
+  dga: ["/tableau-de-bord", "/campagnes", "/formulaires", "/paie"],
+  dgaf: ["/tableau-de-bord", "/budget", "/paie", "/campagnes"],
+  superviseur: ["/tableau-de-bord", "/zones", "/formulaires", "/paie"],
+  chef_equipe: ["/tableau-de-bord", "/formulaires", "/agents", "/paie"],
+  agent: ["/tableau-de-bord", "/formulaires", "/zones", "/paie"],
+}
+const COURT: Record<string, string> = {
+  "/tableau-de-bord": "Accueil", "/campagnes": "Campagnes", "/zones": "Zones", "/formulaires": "Recenser",
+  "/agents": "Équipe", "/paie": "Paie", "/budget": "Budget",
+}
+
+function BottomNav({ onMenu }: { onMenu: () => void }) {
+  const pathname = usePathname()
+  const user = useCurrentUser()
+  const badgeOf = useNavBadges()
+  const items = BOTTOM[user.role].map((h) => ALL_ITEMS.find((i) => i.href === h)).filter((i): i is NavItem => !!i && (!i.roles || i.roles.includes(user.role)))
+  const menuActive = !items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
+  return (
+    <nav
+      aria-label="Navigation principale"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+    >
+      <div className="mx-auto grid max-w-lg grid-cols-5">
+        {items.map(({ href, icon: Icon, badge }) => {
+          const active = pathname === href || pathname.startsWith(href + "/")
+          const n = badgeOf(badge)
+          return (
+            <Link key={href} href={href} className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium transition-colors", active ? "text-brand-navy dark:text-sky-200" : "text-muted-foreground")}>
+              {active && <span className="absolute top-0 h-[3px] w-8 rounded-b bg-brand-gold" />}
+              <span className="relative">
+                <Icon className="size-5" />
+                {n > 0 && <span className="absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full bg-brand-red px-1 font-mono text-[9px] font-bold text-white">{n}</span>}
+              </span>
+              {COURT[href]}
+            </Link>
+          )
+        })}
+        <button onClick={onMenu} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", menuActive ? "text-brand-navy dark:text-sky-200" : "text-muted-foreground")}>
+          <Menu className="size-5" />
+          Menu
+        </button>
+      </div>
+    </nav>
+  )
+}
+
+function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () => void; collapsed?: boolean; onToggle?: () => void }) {
+  const pathname = usePathname()
+  const user = useCurrentUser()
+  const badgeOf = useNavBadges()
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
@@ -120,7 +178,7 @@ function Sidebar({ onNavigate, collapsed = false, onToggle }: { onNavigate?: () 
                 {items.map((item) => {
                   const label = (user.role === "agent" || user.role === "chef_equipe") && item.agentLabel ? item.agentLabel : item.label
                   const active = pathname === item.href || pathname.startsWith(item.href + "/")
-                  const badge = item.badge === "lots" ? pending : item.badge === "formulaires" ? aValider : 0
+                  const badge = badgeOf(item.badge)
                   const link = (
                     <Link
                       key={item.href}
@@ -222,7 +280,7 @@ function RoleSwitcher() {
           <ChevronsUpDown className="size-3.5 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))]">
         <DropdownMenuLabel className="text-xs">Changer de profil (démonstration des habilitations)</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {USERS.map((u) => (
@@ -272,7 +330,7 @@ function Notifications() {
           {unread > 0 && <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-brand-red font-mono text-[9px] font-bold text-white">{unread}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-0">
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="font-heading text-sm font-semibold">Notifications</div>
           {unread > 0 && (
@@ -339,7 +397,7 @@ function Connexion() {
           {enAttente.length > 0 && <span className="rounded-full bg-amber-500 px-1.5 font-mono text-[10px] font-bold text-white">{enAttente.length}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-3 text-xs">
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1.5rem))] space-y-3 text-xs">
         <div className="flex items-center gap-2 font-heading text-sm font-semibold">
           <meta.icon className={cn("size-4", meta.tone)} /> {meta.label}
         </div>
@@ -432,27 +490,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {hydrated && <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />}
       </aside>
       <div className={cn("flex min-w-0 flex-1 flex-col transition-[padding] duration-300 ease-out", collapsed ? "lg:pl-18" : "lg:pl-64")}>
-        <header className="no-print sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/75 px-4 backdrop-blur-xl md:px-6">
+        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/75 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:h-16 sm:gap-3 sm:px-4 md:px-6">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon-lg" className="rounded-xl lg:hidden" aria-label="Menu">
+              <Button variant="outline" size="icon-lg" className="hidden rounded-xl sm:inline-flex lg:hidden" aria-label="Menu">
                 <Menu className="size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-64 border-0 p-0" showCloseButton={false}>
+            <SheetContent side="left" className="w-[min(18rem,85vw)] border-0 p-0" showCloseButton={false}>
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               {hydrated && <Sidebar onNavigate={() => setOpen(false)} />}
             </SheetContent>
           </Sheet>
           <button
             onClick={() => setCmd(true)}
-            className="flex h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-xl border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-brand-azure/40"
+            aria-label="Rechercher"
+            className="flex size-10 shrink-0 items-center justify-center gap-2 rounded-xl border bg-card text-sm text-muted-foreground transition-colors hover:border-brand-azure/40 sm:h-9 sm:w-auto sm:max-w-md sm:min-w-0 sm:flex-1 sm:justify-start sm:px-3"
           >
             <Search className="size-4 shrink-0" />
-            <span className="truncate">
-              <span className="sm:hidden">Rechercher…</span>
-              <span className="hidden sm:inline">Rechercher un agent, une campagne, une zone…</span>
-            </span>
+            <span className="hidden truncate sm:inline">Rechercher un agent, une campagne, une zone…</span>
             <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
@@ -478,12 +534,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {hydrated && <Connexion />}
             <ThemeToggle />
             {hydrated && <Notifications />}
-            {hydrated ? <RoleSwitcher /> : <Skeleton className="h-10 w-40 rounded-xl" />}
+            {hydrated ? <RoleSwitcher /> : <Skeleton className="h-10 w-16 rounded-xl sm:w-40" />}
           </div>
         </header>
-        <main className="relative flex-1">
+        <main className="relative flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-dots opacity-60 mask-fade-b" />
-          <div className="relative mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
+          <div className="relative mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
             {hydrated ? (
               <motion.div key={pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
                 {children}
@@ -491,7 +547,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <div className="space-y-4">
                 <Skeleton className="h-10 w-72" />
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                   {[0, 1, 2, 3].map((i) => (
                     <Skeleton key={i} className="h-32 rounded-2xl" />
                   ))}
@@ -506,6 +562,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </footer>
         </main>
       </div>
+      {hydrated && <BottomNav onMenu={() => setOpen(true)} />}
       {hydrated && <CommandMenu open={cmd} onOpenChange={setCmd} />}
     </div>
   )

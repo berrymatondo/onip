@@ -115,12 +115,12 @@ function StaffDashboard() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={MapIcon} label="Zones terminées" value={counts.terminee} hint={`sur ${counts.total} zones · ${counts.en_cours} en cours, ${counts.preparation} en préparation`} accent="bg-brand-navy" href="/zones" />
         <Kpi icon={Home} label="Ménages recensés" value={menages} hint={`${pct(objectif ? menages / objectif : 0)} de l’objectif (${num(objectif)})`} accent="bg-brand-azure" format={num} />
         <Kpi icon={Users} label="Agents sur le terrain" value={terrain.length} hint={stale.length ? `${stale.length} sans synchronisation > 24 h` : `${actifs.length} agents actifs au total`} accent="bg-cyan-600" href="/agents" />
         {user.role === "chef_equipe" ? (
-          <Kpi icon={ScanLine} label="Formulaires à valider" value={aValider} hint="Formulaires papier digitalisés de l’équipe" accent="bg-amber-500" href="/formulaires" />
+          <Kpi icon={ScanLine} label="Fiches à valider" value={aValider} hint="Ménages recensés par l’équipe (saisie ou papier)" accent="bg-amber-500" href="/formulaires" />
         ) : (
           <Kpi icon={PiggyBank} label="Solde budgétaire" value={budget.solde} format={usd} hint={<>Budget {usd(budget.budget)} · payé {usd(budget.paye)} · prévu {usd(budget.prevision)}</>} accent="bg-emerald-600" href="/budget" />
         )}
@@ -196,8 +196,8 @@ function StaffDashboard() {
           </Button>
         }
       >
-        <div className="-mx-5 overflow-x-auto">
-          <table className="w-full min-w-[920px] text-sm">
+        <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+          <table className="mh-2 mh-3 mh-4 mh-5 mh-6 w-full text-sm md:min-w-[920px]">
             <thead>
               <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="px-5 pb-2 font-medium">Campagne</th>
@@ -223,6 +223,10 @@ function StaffDashboard() {
                             <span className="block font-semibold group-hover:text-brand-azure">{c.nom}</span>
                             <span className="font-mono text-[11px] text-muted-foreground">
                               {c.code} · {c.province}
+                            </span>
+                            <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 md:hidden">
+                              <CampagneBadge s={c.statut} />
+                              <span className="text-[11px] text-muted-foreground">{m.counts.terminee}/{m.counts.total} zones · {pct(m.couverture)} ménages</span>
                             </span>
                           </span>
                         </Link>
@@ -417,7 +421,7 @@ function AgentDashboard() {
         {FONCTIONS[me.fonction].label} · {groupe?.nom} · campagne <b className="text-white">{c.code} — {c.nom}</b>. Dernière synchronisation de votre tablette {fromNow(me.derniereSync)}.
       </Hero>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={FileCheck2} label="Fiches validées" value={me.fiches} hint="Fiches d’adressage et composition du ménage" accent="bg-brand-navy" format={num} />
         <Kpi icon={CalendarDays} label="Jours prestés" value={me.joursPrestes} hint={`Depuis le ${fmtDate(c.debut)}`} accent="bg-brand-azure" />
         <Kpi icon={CircleDollarSign} label="Total perçu" value={pay.paye} format={(n) => usd(n, true)} hint={cdf(pay.paye)} accent="bg-emerald-600" />

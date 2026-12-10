@@ -81,7 +81,7 @@ export default function View() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={MapIcon} label="Zones terminées" value={m.counts.terminee} hint={`${m.counts.en_cours} en cours · ${m.counts.preparation} en préparation`} accent="bg-brand-navy" />
         <Kpi icon={Home} label="Ménages recensés" value={m.menages} format={num} hint={`${pct(m.couverture)} de ${num(m.objectif)} · ${num(m.adresses)} adresses`} accent="bg-brand-azure" />
         <Kpi icon={Users} label="Agents actifs" value={m.actifs} hint={`${m.agents.length} personnes mobilisées · ${cg.length} équipes`} accent="bg-cyan-600" />
@@ -251,8 +251,8 @@ export default function View() {
               />
             }
           >
-            <div className="-mx-5 overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+            <div className="-mx-4 sm:-mx-5 overflow-x-auto">
+              <table className="mh-2 mh-3 mh-4 mh-5 mh-7 w-full text-sm md:min-w-[760px]">
                 <thead>
                   <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-5 pb-2 font-medium">Agent</th>
@@ -273,6 +273,7 @@ export default function View() {
                           <span>
                             <span className="block font-medium">{agentName(a)}</span>
                             <span className="font-mono text-[10px] text-muted-foreground">{a.matricule}</span>
+                            <span className="block text-[11px] text-muted-foreground md:hidden">{FONCTIONS[a.fonction].label} · {num(a.fiches)} fiches · sync {fromNow(a.derniereSync)}</span>
                           </span>
                         </Link>
                       </td>
@@ -280,7 +281,7 @@ export default function View() {
                       <td className="text-xs">{cg.find((g) => g.id === a.groupeId)?.nom}</td>
                       <td className="text-right font-mono text-xs">{num(a.fiches)}</td>
                       <td className="text-right font-mono text-xs">{a.joursPrestes}</td>
-                      <td><AgentBadge s={a.statut} /></td>
+                      <td className="max-md:pr-4"><AgentBadge s={a.statut} /></td>
                       <td className="px-5 text-right text-xs text-muted-foreground">{fromNow(a.derniereSync)}</td>
                     </tr>
                   ))}
